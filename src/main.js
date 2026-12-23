@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=55';
+import { StyleManager } from './textures.js?v=56';
 import {
   ANCHORS,
   WATER_R,
@@ -11,22 +11,22 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=55';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=55';
-import { preloadBlenderAssets } from './modelLoader.js?v=55';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=55';
-import { buildWorldObjects } from './worldObjects.js?v=55';
-import { buildSkyCapsuleTrain } from './train.js?v=55';
-import { buildWorldCats } from './worldCats.js?v=55';
-import { buildBrushlandGrass } from './grass.js?v=55';
-import { buildSkyCatEvent } from './skyCat.js?v=55';
-import { buildWhirlwindEvent } from './whirlwind.js?v=55';
-import { buildFlightGadgetSystem } from './flightGadgets.js?v=55';
-import { buildWeatherSystem } from './weather.js?v=55';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=55';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=55';
-import { DailyDialogueManager } from './dialogues.js?v=55';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=55';
+} from './planet.js?v=56';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=56';
+import { preloadBlenderAssets } from './modelLoader.js?v=56';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=56';
+import { buildWorldObjects } from './worldObjects.js?v=56';
+import { buildSkyCapsuleTrain } from './train.js?v=56';
+import { buildWorldCats } from './worldCats.js?v=56';
+import { buildBrushlandGrass } from './grass.js?v=56';
+import { buildSkyCatEvent } from './skyCat.js?v=56';
+import { buildWhirlwindEvent } from './whirlwind.js?v=56';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=56';
+import { buildWeatherSystem } from './weather.js?v=56';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=56';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=56';
+import { DailyDialogueManager } from './dialogues.js?v=56';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=56';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -209,7 +209,18 @@ const roamState = {
   chatCooldown: 4.0,
   autoTrainTimer: 0,
   stuckTimer: 0,
+  bestDistArc: Infinity,
+  noProgressTimer: 0,
+  avoidSign: 1,
+  avoidFlipTimer: 0,
 };
+
+function resetRoamProgress() {
+  roamState.stuckTimer = 0;
+  roamState.bestDistArc = Infinity;
+  roamState.noProgressTimer = 0;
+  roamState.avoidFlipTimer = 0;
+}
 
 // --- SNOW FOOTPRINTS ---
 const decals = [];
@@ -443,7 +454,7 @@ function getObstacleClearance(dir, otherCharDir = null) {
  * Blocks stepping into river, solid house walls, trees, windmills & landmarks,
  * while smoothly sliding along curves and self-healing if ever overlapping!
  */
-function tryAdvanceOnDryLand(charState, moveDir, speed, dt, otherCharDir = null) {
+function tryAdvanceOnDryLand(charState, moveDir, speed, dt, otherCharDir = null, preferredSteerSign = 1) {
   const up = charState.dir;
   const curInfo = getWalkableRadius(up);
   const stepAngle = (speed * dt) / curInfo.r;
@@ -466,8 +477,10 @@ function tryAdvanceOnDryLand(charState, moveDir, speed, dt, otherCharDir = null)
     return true;
   }
 
-  // 2. Multi-angle smooth steering around tree trunks, house walls & curved shorelines (+/-28°, +/-56°, +/-82°)
-  const testAngles = [0.48, -0.48, 0.96, -0.96, 1.42, -1.42];
+  // 2. Multi-angle smooth steering around tree trunks, house walls & curved shorelines
+  //    Tries the committed preferred side first to prevent left-right frame oscillation/twitching!
+  const s = preferredSteerSign >= 0 ? 1 : -1;
+  const testAngles = [0.48 * s, 0.96 * s, 1.42 * s, -0.48 * s, -0.96 * s, -1.42 * s];
   for (const ang of testAngles) {
     const qRot = new THREE.Quaternion().setFromAxisAngle(up, ang);
     const steered = moveDir.clone().applyQuaternion(qRot).normalize();
@@ -1632,21 +1645,21 @@ function teleportNearWonder(wonder) {
   } else {
     const ref = Math.abs(wonder.dir.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
     const tang = new THREE.Vector3().crossVectors(wonder.dir, ref).normalize();
-    // Pick a guaranteed dry land offset around the wonder
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
+    // Pick a guaranteed dry & obstacle-clear land offset around the wonder
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
       const t2 = new THREE.Vector3().crossVectors(wonder.dir, tang).normalize();
       const cand = wonder.dir
         .clone()
-        .addScaledVector(tang, Math.cos(a) * 0.085)
-        .addScaledVector(t2, Math.sin(a) * 0.085)
+        .addScaledVector(tang, Math.cos(a) * 0.105)
+        .addScaledVector(t2, Math.sin(a) * 0.105)
         .normalize();
-      if (isDryOrBridge(cand)) {
+      if (isDryOrBridge(cand) && getObstacleClearance(cand) >= 0.05) {
         targetSpot = cand;
         compSpot = wonder.dir
           .clone()
-          .addScaledVector(tang, Math.cos(a + 0.4) * 0.11)
-          .addScaledVector(t2, Math.sin(a + 0.4) * 0.11)
+          .addScaledVector(tang, Math.cos(a + 0.36) * 0.125)
+          .addScaledVector(t2, Math.sin(a + 0.36) * 0.125)
           .normalize();
         break;
       }
@@ -1760,7 +1773,7 @@ function pickNextRoamWaypoint() {
   const stop = route.stops[roamState.stopIndex];
   roamState.targetDir.copy(stop.dir);
   roamState.targetName = stop.name;
-  roamState.stuckTimer = 0;
+  resetRoamProgress();
 }
 
 function runRoamStopAction(action, stopName) {
@@ -1845,7 +1858,7 @@ function selectRoamRoute(idx, announce = true) {
   roamState.targetDir.copy(route.stops[bestIdx].dir);
   roamState.targetName = route.stops[bestIdx].name;
   roamState.pauseTimer = 0.4;
-  roamState.stuckTimer = 0;
+  resetRoamProgress();
   updateRoamRouteUI();
 
   if (actionMode !== 'idle_roam') {
@@ -1883,7 +1896,7 @@ function setActionMode(mode, announce = true) {
     roamState.targetName = route.stops[bestIdx].name;
     roamState.pauseTimer = 0.4;
     roamState.chatCooldown = 2.4;
-    roamState.stuckTimer = 0;
+    resetRoamProgress();
     updateRoamRouteUI();
     if (announce) {
       showToast(
@@ -2902,7 +2915,7 @@ function updateActiveMovement(dt) {
     const distArc = up.distanceTo(roamState.targetDir);
 
     if (distArc < 0.055 || tangent.lengthSq() < 1e-6) {
-      roamState.stuckTimer = 0;
+      resetRoamProgress();
       roamState.pauseTimer = curStop.pauseSec ?? 3.2;
       if (curStop.action) {
         runRoamStopAction(curStop.action, curStop.name);
@@ -2936,22 +2949,65 @@ function updateActiveMovement(dt) {
       }
       return;
     }
+
+    // Track true net progress toward the waypoint so tiny edge-slides can NEVER trap the piggy in a jitter loop!
+    if (distArc < roamState.bestDistArc - 0.005) {
+      roamState.bestDistArc = distArc;
+      roamState.noProgressTimer = 0;
+    } else {
+      roamState.noProgressTimer += dt;
+    }
+
     const strollSpeed = 2.95;
-    const moved = tryAdvanceOnDryLand(activeChar, moveDir, strollSpeed, dt, companionChar.dir);
+    const moved = tryAdvanceOnDryLand(
+      activeChar,
+      moveDir,
+      strollSpeed,
+      dt,
+      companionChar.dir,
+      roamState.avoidSign
+    );
     if (!moved) {
       roamState.stuckTimer += dt;
-      // Gently sidestep around any unexpected obstacle before ever skipping a planned stop!
-      const sideRot = new THREE.Quaternion().setFromAxisAngle(up, roamState.stuckTimer > 0.8 ? -1.2 : 1.2);
-      tryAdvanceOnDryLand(activeChar, moveDir.clone().applyQuaternion(sideRot), strollSpeed * 0.75, dt, companionChar.dir);
-      if (roamState.stuckTimer > 2.2) {
-        pickNextRoamWaypoint();
+      roamState.avoidFlipTimer += dt;
+      if (roamState.avoidFlipTimer > 1.25) {
+        roamState.avoidSign *= -1;
+        roamState.avoidFlipTimer = 0;
       }
+      // Smoothly sidestep on the committed side (never rapid left-right twitching!)
+      const sideRot = new THREE.Quaternion().setFromAxisAngle(up, 1.15 * roamState.avoidSign);
+      tryAdvanceOnDryLand(
+        activeChar,
+        moveDir.clone().applyQuaternion(sideRot),
+        strollSpeed * 0.78,
+        dt,
+        companionChar.dir,
+        roamState.avoidSign
+      );
+    } else {
+      roamState.stuckTimer = Math.max(0, roamState.stuckTimer - dt * 1.5);
+    }
+
+    // Graceful anti-oscillation escape: if close enough to the landmark stop, trigger it peacefully;
+    // otherwise if blocked without net progress for >3.0s, skip cleanly to the next stop!
+    if (roamState.noProgressTimer > 1.5 && distArc < 0.13) {
+      resetRoamProgress();
+      roamState.pauseTimer = curStop.pauseSec ?? 3.2;
+      if (curStop.action) {
+        runRoamStopAction(curStop.action, curStop.name);
+        roamState.chatCooldown = Math.max(roamState.chatCooldown, 11.0);
+      }
+      if (!skyTrain.isRiding) pickNextRoamWaypoint();
       return;
     }
-    roamState.stuckTimer = Math.max(0, roamState.stuckTimer - dt * 2);
+    if (roamState.stuckTimer > 2.2 || roamState.noProgressTimer > 3.2) {
+      roamState.avoidSign *= -1;
+      pickNextRoamWaypoint();
+      return;
+    }
 
-    activeChar.speedRatio = THREE.MathUtils.lerp(activeChar.speedRatio, 0.68, Math.min(1, dt * 6));
-    advanceCharacterSteps(activeChar, strollSpeed, dt);
+    activeChar.speedRatio = THREE.MathUtils.lerp(activeChar.speedRatio, moved ? 0.68 : 0.25, Math.min(1, dt * 6));
+    if (moved) advanceCharacterSteps(activeChar, strollSpeed, dt);
     return;
   }
 

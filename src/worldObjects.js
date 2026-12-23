@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=55';
+import { createGlowSpriteTexture } from './textures.js?v=56';
 import {
   ANCHORS,
   WATER_R,
@@ -8,10 +8,10 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=55';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=55';
-import { createMouseChef, createNaiwa } from './characters.js?v=55';
-import { instantiateBlenderAsset } from './modelLoader.js?v=55';
+} from './planet.js?v=56';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=56';
+import { createMouseChef, createNaiwa } from './characters.js?v=56';
+import { instantiateBlenderAsset } from './modelLoader.js?v=56';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -1569,15 +1569,15 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
   }
 
   // =========================================================================
-  // WONDER 8: 猪猪石 — 眺望天空、盼望早日团圆的猪猪石 (Spacious Open Eastern Hilltop!)
+  // WONDER 8: 猪猪石 — 眺望天空、盼望早日团圆的猪猪石 (Spacious Open Eastern Hilltop, 100% clear of river!)
   // =========================================================================
-  const piggyStoneDir = new THREE.Vector3(0.46, 0.72, -0.52).normalize();
+  const piggyStoneDir = new THREE.Vector3(0.59, 0.70, -0.40).normalize();
   {
     const piggyStone = makePiggyReunionStone(styleManager, glowMgr, animated);
     placeOnSphere(piggyStone.group, piggyStoneDir, -0.06, 0.35);
     scene.add(piggyStone.group);
-    registerClearing(piggyStoneDir, 0.085);
-    addCollider(piggyStoneDir, 1.95);
+    registerClearing(piggyStoneDir, 0.095);
+    addCollider(piggyStoneDir, 1.88);
     bridgeExclusionDirs.push(piggyStoneDir);
 
     wonders.push({
@@ -2105,7 +2105,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
   const kitchenLookDir = steamingEvent
     ? steamingEvent.kitchenDir.clone().add(new THREE.Vector3(-0.04, 0.04, 0.02)).normalize()
     : mainWestApproach.clone();
-  const piggyStoneLookDir = piggyStoneDir.clone().add(new THREE.Vector3(-0.05, 0.04, 0.05)).normalize();
+  const piggyStoneLookDir = piggyStoneDir.clone().add(new THREE.Vector3(0.02, 0.05, 0.085)).normalize();
   const kelvinLookDir = ANCHORS.kelvinGrove.clone().lerp(ANCHORS.royalHills, 0.14).normalize();
   const trainBoardDir = skyTrain ? skyTrain.boardSpotDir.clone() : kelvinLookDir.clone();
   const naiwaLookDir = naiwaDir.clone().add(new THREE.Vector3(0.06, 0.04, 0.05)).normalize();

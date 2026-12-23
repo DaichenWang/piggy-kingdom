@@ -3,8 +3,8 @@ import {
   createGlowSpriteTexture,
   createCrescentMoonTexture,
   createGoldenStarSpriteTexture,
-} from './textures.js?v=55';
-import { getPathFactor } from './paths.js?v=55';
+} from './textures.js?v=56';
+import { getPathFactor } from './paths.js?v=56';
 
 /**
  * Indie-Studio Spherical Planet Terrain, Natural Meandering River,
