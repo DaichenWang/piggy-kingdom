@@ -4,11 +4,11 @@ import {
   PLANET_BASE_R,
   sampleTerrain,
   getTerrainRadius,
-} from './planet.js?v=63';
-import { createGlowSpriteTexture } from './textures.js?v=63';
-import { registerClearing } from './paths.js?v=63';
-import { createTicketPiggy } from './characters.js?v=63';
-import { instantiateBlenderAsset } from './modelLoader.js?v=63';
+} from './planet.js?v=64';
+import { createGlowSpriteTexture } from './textures.js?v=64';
+import { registerClearing } from './paths.js?v=64';
+import { createTicketPiggy } from './characters.js?v=64';
+import { instantiateBlenderAsset } from './modelLoader.js?v=64';
 
 /**
  * 360° Elevated Busan Haeundae Sky Capsule Train (釜山海云台天空胶囊小火车)
@@ -89,13 +89,13 @@ function makeSkyStationWithTicketBooth(styleManager, glowTex, trackHeightAboveGr
   const deckH = Math.max(2.6, trackHeightAboveGround - 0.15);
 
   const platD = 2.65;
-  // Deeply anchored cream-stone platform piers reaching -2.4 below y=0 so ZERO piers ever hover on slopes!
+  // Deeply anchored cobblestone-masonry platform piers reaching -2.4 below y=0 so ZERO piers ever hover on slopes!
   for (const sx of [-2.2, 0, 2.2]) {
     for (const sz of [-1.0, 1.0]) {
       const colH = deckH + 2.6;
       const col = styleManager.makeMesh(
         new THREE.CylinderGeometry(0.15, 0.20, colH, 10),
-        { color: 0xe6dcc8, useGrain: true }
+        { color: 0xe6dcc8, customMap: styleManager.stoneMasonryMap }
       );
       col.position.set(sx, deckH - colH * 0.5, sz);
       g.add(col);
@@ -115,7 +115,7 @@ function makeSkyStationWithTicketBooth(styleManager, glowTex, trackHeightAboveGr
   const stairLen = 3.2;
   const stairPad = styleManager.makeMesh(
     new THREE.BoxGeometry(1.78, 2.6, 3.68),
-    { color: 0xb0aba2, useGrain: true }
+    { color: 0xb2ada4, customMap: styleManager.stoneMasonryMap }
   );
   stairPad.position.set(1.55, -1.24, platD * 0.5 + stairLen * 0.54);
   g.add(stairPad);
@@ -124,10 +124,10 @@ function makeSkyStationWithTicketBooth(styleManager, glowTex, trackHeightAboveGr
     const frac = i / (stepCount - 1);
     const sy = THREE.MathUtils.lerp(deckH - 0.16, 0.18, frac);
     const sz = platD * 0.5 + 0.25 + frac * stairLen;
-    // Solid wooden step tread
+    // Solid hand-painted oak wooden step tread
     const step = styleManager.makeMesh(
       new THREE.BoxGeometry(1.58, 0.16, 0.44),
-      { color: i % 2 === 0 ? 0xc49464 : 0xb58353, useGrain: true }
+      { color: i % 2 === 0 ? 0xc69666 : 0xb68454, customMap: styleManager.woodPlankMap }
     );
     step.position.set(1.55, sy, sz);
     g.add(step);
@@ -136,7 +136,7 @@ function makeSkyStationWithTicketBooth(styleManager, glowTex, trackHeightAboveGr
     const riserH = Math.max(0.18, sy - 0.04);
     const riser = styleManager.makeMesh(
       new THREE.BoxGeometry(1.42, riserH, 0.40),
-      { color: 0x997350, useGrain: true }
+      { color: 0x997350, customMap: styleManager.woodPlankMap }
     );
     riser.position.set(1.55, riserH * 0.5, sz);
     g.add(riser);
@@ -280,24 +280,28 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
   }
 
   const beamMesh = styleManager.makeMesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beamPts, true), SAMPLE_N * 2, 0.26, 7, true),
-    { color: 0xe8dfd0, useGrain: true }
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beamPts, true), SAMPLE_N * 2, 0.26, 8, true),
+    { color: 0xeae1d2, customMap: styleManager.plasterStuccoMap }
   );
   trackGroup.add(beamMesh);
 
   for (const rPts of [leftRailPts, rightRailPts]) {
     const railMesh = styleManager.makeMesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rPts, true), SAMPLE_N * 2, 0.065, 5, true),
-      { color: 0x6b5c55, useGrain: false }
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rPts, true), SAMPLE_N * 2, 0.065, 6, true),
+      { color: 0x6f6058, customMap: styleManager.brushedMetalMap, specStrength: 0.30 }
     );
     trackGroup.add(railMesh);
   }
 
-  // Wooden railway ties (single InstancedMesh draw call!)
+  // Hand-painted oak wooden railway ties (single InstancedMesh draw call!)
   const tieCount = 128;
   const tieInst = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.18, 0.08, 1.22),
-    new THREE.MeshStandardMaterial({ color: 0x8f6647, roughness: 0.85 }),
+    new THREE.MeshToonMaterial({
+      color: 0x946b4b,
+      map: styleManager.woodPlankMap,
+      gradientMap: styleManager.gradientMap,
+    }),
     tieCount
   );
   const dummy = new THREE.Object3D();
@@ -313,7 +317,7 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
   tieInst.instanceMatrix.needsUpdate = true;
   trackGroup.add(tieInst);
 
-  // 2. 30 Slender cream-stone viaduct support pillars
+  // 2. 30 Slender hand-dressed cream-stone viaduct support pillars
   const pillarCount = 30;
   for (let i = 0; i < pillarCount; i++) {
     const theta = (i / pillarCount) * Math.PI * 2;
@@ -324,8 +328,8 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
     const h = Math.max(1.2, topR - botR);
 
     const pillar = styleManager.makeMesh(
-      new THREE.CylinderGeometry(0.22, 0.30, h, 8),
-      { color: 0xe6dcc8, useGrain: true }
+      new THREE.CylinderGeometry(0.22, 0.30, h, 9),
+      { color: 0xe6dcc8, customMap: styleManager.stoneMasonryMap }
     );
     pillar.position.copy(s.dir).multiplyScalar(botR + h * 0.5);
     pillar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), s.dir);
@@ -333,7 +337,7 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
 
     const cap = styleManager.makeMesh(
       new THREE.BoxGeometry(0.55, 0.24, 1.15),
-      { color: 0xd9ceba, useGrain: true }
+      { color: 0xd9ceba, customMap: styleManager.stoneMasonryMap }
     );
     cap.position.copy(s.dir).multiplyScalar(topR - 0.06);
     basisMat.makeBasis(s.forward, s.up, s.side);
