@@ -1503,6 +1503,20 @@ body.toast-open #zelda-banner {
   .zb-title-zh {
     font-size: 24px;
   }
+  .help-pill {
+    white-space: nowrap;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  .hud-top-left {
+    top: 62px;
+  }
+  .brand-row {
+    display: none;
+  }
 }
 
 /* =========================================================================

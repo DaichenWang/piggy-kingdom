@@ -749,6 +749,14 @@ export class CozyAudio {
       }
       const notes = takeoff ? [392.0, 523.25, 659.25] : [587.33, 440.0];
       notes.forEach((f, i) => this._playFeltNote(f, 1.4, 0.075, i * 0.08, true));
+    } else if (mode === 'cloud') {
+      // Soft dreamy nimbus cloud harp arpeggio
+      const notes = takeoff ? [392.0, 493.88, 587.33, 783.99] : [587.33, 493.88, 392.0];
+      notes.forEach((f, i) => this._playFeltNote(f, 2.0, 0.075, i * 0.085, true));
+    } else if (mode === 'broom') {
+      // Whimsical Kiki starlight celesta glissando
+      const notes = takeoff ? [523.25, 659.25, 783.99, 1046.5, 1174.66] : [783.99, 659.25, 523.25];
+      notes.forEach((f, i) => this._playFeltNote(f, 1.8, 0.072, i * 0.065, true));
     } else {
       // Gentle playful bamboo-copter flutter + ascending wooden chime
       const osc = this.ctx.createOscillator();

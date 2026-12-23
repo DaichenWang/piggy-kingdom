@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=52';
+import { StyleManager } from './textures.js?v=53';
 import {
   ANCHORS,
   WATER_R,
@@ -11,22 +11,22 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=52';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=52';
-import { preloadBlenderAssets } from './modelLoader.js?v=52';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=52';
-import { buildWorldObjects } from './worldObjects.js?v=52';
-import { buildSkyCapsuleTrain } from './train.js?v=52';
-import { buildWorldCats } from './worldCats.js?v=52';
-import { buildBrushlandGrass } from './grass.js?v=52';
-import { buildSkyCatEvent } from './skyCat.js?v=52';
-import { buildWhirlwindEvent } from './whirlwind.js?v=52';
-import { buildFlightGadgetSystem } from './flightGadgets.js?v=52';
-import { buildWeatherSystem } from './weather.js?v=52';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=52';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=52';
-import { DailyDialogueManager } from './dialogues.js?v=52';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=52';
+} from './planet.js?v=53';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=53';
+import { preloadBlenderAssets } from './modelLoader.js?v=53';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=53';
+import { buildWorldObjects } from './worldObjects.js?v=53';
+import { buildSkyCapsuleTrain } from './train.js?v=53';
+import { buildWorldCats } from './worldCats.js?v=53';
+import { buildBrushlandGrass } from './grass.js?v=53';
+import { buildSkyCatEvent } from './skyCat.js?v=53';
+import { buildWhirlwindEvent } from './whirlwind.js?v=53';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=53';
+import { buildWeatherSystem } from './weather.js?v=53';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=53';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=53';
+import { DailyDialogueManager } from './dialogues.js?v=53';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=53';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -688,6 +688,8 @@ const btnZen = document.getElementById('btn-zen');
 const btnView = document.getElementById('btn-view');
 const btnCopter = document.getElementById('btn-copter');
 const btnJetpack = document.getElementById('btn-jetpack');
+const btnCloud = document.getElementById('btn-cloud');
+const btnBroom = document.getElementById('btn-broom');
 const btnGuide = document.getElementById('btn-guide');
 const btnToolbox = document.getElementById('btn-toolbox');
 const elToolboxDrawer = document.getElementById('toolbox-drawer');
@@ -1113,6 +1115,14 @@ function updateFlightGadgetUI() {
     btnJetpack.classList.toggle('active', m === 'jetpack');
     setBtnContent(btnJetpack, '🚀', m === 'jetpack' ? '关闭喷气' : '喷气背包');
   }
+  if (btnCloud) {
+    btnCloud.classList.toggle('active', m === 'cloud');
+    setBtnContent(btnCloud, '☁️', m === 'cloud' ? '降落浮云' : '筋斗云');
+  }
+  if (btnBroom) {
+    btnBroom.classList.toggle('active', m === 'broom');
+    setBtnContent(btnBroom, '🧹', m === 'broom' ? '收起扫帚' : '魔女扫帚');
+  }
 }
 
 function stopFlightImmediatelyAndGround() {
@@ -1146,11 +1156,13 @@ function toggleFlightGadget(mode) {
   if (flightGadgets.mode === mode && !flightGadgets.isLanding) {
     flightGadgets.requestLanding(findNearestSafeDryLand(activeChar.dir));
     audio.playGadgetToggle(mode, false);
-    showToast(
-      mode === 'copter' ? '🚁 竹蜻蜓缓缓降落中' : '🚀 喷气背包轻柔着陆中',
-      '两只小猪正稳稳降落回柔软的草地上～',
-      2600
-    );
+    const landTitles = {
+      copter: '🚁 竹蜻蜓缓缓降落中',
+      jetpack: '🚀 喷气背包轻柔着陆中',
+      cloud: '☁️ 筋斗云轻轻飘落草地',
+      broom: '🧹 魔女扫帚优雅降落中',
+    };
+    showToast(landTitles[mode] || '✨ 轻柔着陆中', '两只小猪正稳稳降落回柔软的草地上～', 2600);
     updateFlightGadgetUI();
     return;
   }
@@ -1172,7 +1184,7 @@ function toggleFlightGadget(mode) {
       ];
       showDialogue(activeChar.model.nameZh, copterLines[Math.floor(Math.random() * copterLines.length)], 4200);
     }
-  } else {
+  } else if (mode === 'jetpack') {
     showToast(
       '🚀 绘本喷气背包点火起飞！',
       '双筒尾焰喷出软软的云朵与星光！WASD 飞驰、按住 Space 冲向高空，再按 4 稳稳着陆。',
@@ -1185,6 +1197,32 @@ function toggleFlightGadget(mode) {
       ];
       showDialogue(activeChar.model.nameZh, jetLines[Math.floor(Math.random() * jetLines.length)], 4200);
     }
+  } else if (mode === 'cloud') {
+    showToast(
+      '☁️ 召唤奶油筋斗云！',
+      '两只小猪稳稳踩上软绵绵的浮云啦！WASD 云海冲浪、按住 Space 升高，再按 5 轻柔落地。',
+      4600
+    );
+    if (!isDialoguePlaying) {
+      const cloudLines = [
+        '“踩在软乎乎的筋斗云上飘起来啦！脚底像踩进温热的棉花糖里一样舒服～”',
+        '“将军快看，我们的云朵尾巴还会掉金色小星星呢，一起去云海里散散步吧！”',
+      ];
+      showDialogue(activeChar.model.nameZh, cloudLines[Math.floor(Math.random() * cloudLines.length)], 4200);
+    }
+  } else if (mode === 'broom') {
+    showToast(
+      '🧹 魔女飞天扫帚起航！',
+      '挂着小星灯的飞天扫帚洒满粉金星尘！WASD 自由穿梭、按住 Space 爬升，再按 6 收起降落。',
+      4600
+    );
+    if (!isDialoguePlaying) {
+      const broomLines = [
+        '“骑上挂着小星灯的魔女扫帚啦！好像《魔女宅急便》一样乘着晚风去给云朵送信～”',
+        '“红蝴蝶结在风里飘起来啦！从树梢顶上悄悄飞过猪猪之家好浪漫呀！”',
+      ];
+      showDialogue(activeChar.model.nameZh, broomLines[Math.floor(Math.random() * broomLines.length)], 4200);
+    }
   }
 }
 
@@ -1192,17 +1230,26 @@ flightGadgets.onAutoStart = (mode) => {
   updateFlightGadgetUI();
   audio.playGadgetToggle(mode, true);
   if (!isDialoguePlaying && isStarted) {
-    const autoLines =
-      mode === 'copter'
-        ? [
-            '“走累啦，戴上竹蜻蜓飞到半空慢慢兜一圈风吧～”',
-            '“陛下快戴好竹蜻蜓！我们飞过这条小溪去对面山坡晒晒太阳吧～”',
-          ]
-        : [
-            '“偷偷掏出绘本喷气背包点火！一起拖着云朵小尾巴飞一程吧～”',
-            '“喷气背包启动！从云端俯瞰风车、雪峰和银带小溪太治愈啦！”',
-          ];
-    showDialogue(activeChar.model.nameZh, autoLines[Math.floor(Math.random() * autoLines.length)], 4400);
+    const autoMap = {
+      copter: [
+        '“走累啦，戴上竹蜻蜓飞到半空慢慢兜一圈风吧～”',
+        '“快戴好竹蜻蜓！我们飞过这条小溪去对面山坡晒晒太阳吧～”',
+      ],
+      jetpack: [
+        '“偷偷掏出绘本喷气背包点火！一起拖着云朵小尾巴飞一程吧～”',
+        '“喷气背包启动！从云端俯瞰风车、雪峰和银带小溪太治愈啦！”',
+      ],
+      cloud: [
+        '“召唤两朵软软的筋斗云！踩着奶油云朵慢慢飘过山谷好惬意呀～”',
+        '“站稳筋斗云啦！今天不想走路，就靠微风把我们吹去风景最好的地方吧～”',
+      ],
+      broom: [
+        '“换上魔女飞天扫帚！点亮柄头小星灯，一起像童话魔女一样飞过屋顶吧～”',
+        '“扫帚洒下一路金色星尘啦！去 Kelvin Grove 风车上面转一圈再下来吧！”',
+      ],
+    };
+    const pool = autoMap[mode] || autoMap.copter;
+    showDialogue(activeChar.model.nameZh, pool[Math.floor(Math.random() * pool.length)], 4400);
   }
 };
 
@@ -2325,6 +2372,8 @@ btnStyle.addEventListener('click', toggleArtStyle);
 btnChar.addEventListener('click', switchCharacter);
 if (btnCopter) btnCopter.addEventListener('click', () => toggleFlightGadget('copter'));
 if (btnJetpack) btnJetpack.addEventListener('click', () => toggleFlightGadget('jetpack'));
+if (btnCloud) btnCloud.addEventListener('click', () => toggleFlightGadget('cloud'));
+if (btnBroom) btnBroom.addEventListener('click', () => toggleFlightGadget('broom'));
 if (btnFashion) btnFashion.addEventListener('click', toggleWardrobe);
 if (btnCloseWardrobe) btnCloseWardrobe.addEventListener('click', closeWardrobe);
 if (btnWdQueen) btnWdQueen.addEventListener('click', () => selectCharacter('queen', false));
@@ -2521,6 +2570,14 @@ window.addEventListener('keydown', (e) => {
   }
   if ((e.code === 'Digit4' || e.key === '4') && !e.repeat) {
     toggleFlightGadget('jetpack');
+    return;
+  }
+  if ((e.code === 'Digit5' || e.key === '5') && !e.repeat) {
+    toggleFlightGadget('cloud');
+    return;
+  }
+  if ((e.code === 'Digit6' || e.key === '6') && !e.repeat) {
+    toggleFlightGadget('broom');
     return;
   }
   if (e.code === 'KeyF') {
@@ -2863,7 +2920,14 @@ function updateActiveMovement(dt) {
     const moveDir = tangent.normalize();
     if (flightGadgets.isFlying) {
       if (!flightGadgets.isLanding) {
-        const flySpeed = flightGadgets.mode === 'jetpack' ? 5.6 : 4.5;
+        const flySpeed =
+          flightGadgets.mode === 'jetpack'
+            ? 5.6
+            : flightGadgets.mode === 'broom'
+              ? 5.2
+              : flightGadgets.mode === 'cloud'
+                ? 4.7
+                : 4.5;
         const stepAng = (flySpeed * dt) / WATER_R;
         activeChar.dir.addScaledVector(moveDir, stepAng).normalize();
         activeChar.forward.lerp(moveDir, Math.min(1, dt * 6)).normalize();
@@ -2935,7 +2999,22 @@ function updateActiveMovement(dt) {
   if (flightGadgets.isFlying) {
     if (!flightGadgets.isLanding) {
       const isShiftBoost = !!(shiftHeld || keys['ShiftLeft'] || keys['ShiftRight']);
-      const baseFlySpd = flightGadgets.mode === 'jetpack' ? (isShiftBoost ? 9.6 : 7.0) : (isShiftBoost ? 7.6 : 5.6);
+      const baseFlySpd =
+        flightGadgets.mode === 'jetpack'
+          ? isShiftBoost
+            ? 9.6
+            : 7.0
+          : flightGadgets.mode === 'broom'
+            ? isShiftBoost
+              ? 8.8
+              : 6.4
+            : flightGadgets.mode === 'cloud'
+              ? isShiftBoost
+                ? 8.0
+                : 5.9
+              : isShiftBoost
+                ? 7.6
+                : 5.6;
       const targetVel = hasInput ? wishDir.clone().multiplyScalar(baseFlySpd) : new THREE.Vector3();
       activeChar.vel.lerp(targetVel, Math.min(1, dt * 6.5));
       const flySpd = activeChar.vel.length();

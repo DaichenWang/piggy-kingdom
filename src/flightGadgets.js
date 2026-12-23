@@ -57,15 +57,36 @@ export function buildFlightGadgetSystem(scene) {
           : isBoosting
             ? 0xffd2b3
             : 0xfff7ec
-        : p.isSpark
-          ? 0xfff1a8
-          : 0xe3f8ee
+        : gadgetMode === 'cloud'
+          ? p.isSpark
+            ? 0xffe896
+            : 0xfffaf0
+          : gadgetMode === 'broom'
+            ? p.isSpark
+              ? 0xffdf7a
+              : 0xffc6d6
+            : p.isSpark
+              ? 0xfff1a8
+              : 0xe3f8ee
     );
-    p.baseScale = gadgetMode === 'jetpack' ? (isBoosting ? 1.15 : 0.86) : 0.62;
-    const spread = gadgetMode === 'jetpack' ? 0.75 : 1.1;
+    p.baseScale =
+      gadgetMode === 'jetpack'
+        ? isBoosting
+          ? 1.15
+          : 0.86
+        : gadgetMode === 'cloud'
+          ? p.isSpark
+            ? 0.78
+            : 1.05
+          : gadgetMode === 'broom'
+            ? p.isSpark
+              ? 0.92
+              : 0.66
+            : 0.62;
+    const spread = gadgetMode === 'jetpack' ? 0.75 : gadgetMode === 'broom' ? 0.65 : 1.0;
     p.vel
       .copy(upDir)
-      .multiplyScalar(gadgetMode === 'jetpack' ? -(isBoosting ? 2.8 : 1.85) : -0.55)
+      .multiplyScalar(gadgetMode === 'jetpack' ? -(isBoosting ? 2.8 : 1.85) : gadgetMode === 'cloud' ? -0.25 : -0.45)
       .add(
         new THREE.Vector3(
           (Math.random() - 0.5) * spread,
@@ -75,8 +96,10 @@ export function buildFlightGadgetSystem(scene) {
       );
   }
 
+  const ALL_GADGETS = ['copter', 'jetpack', 'cloud', 'broom'];
   const state = {
-    mode: 'none', // 'none' | 'copter' | 'jetpack'
+    mode: 'none', // 'none' | 'copter' | 'jetpack' | 'cloud' | 'broom'
+    lastAutoMode: '',
     isLanding: false,
     isAutoPlay: false,
     altitude: 0,
@@ -91,11 +114,14 @@ export function buildFlightGadgetSystem(scene) {
   };
 
   function getCruiseAltitude(mode) {
-    return mode === 'jetpack' ? 3.55 : 3.15;
+    if (mode === 'jetpack') return 3.55;
+    if (mode === 'broom') return 3.45;
+    if (mode === 'cloud') return 2.95;
+    return 3.15;
   }
 
   function startFlight(mode, isAuto = false) {
-    if (mode !== 'copter' && mode !== 'jetpack') return false;
+    if (!ALL_GADGETS.includes(mode)) return false;
     state.mode = mode;
     state.isLanding = false;
     state.isAutoPlay = isAuto;
@@ -187,12 +213,14 @@ export function buildFlightGadgetSystem(scene) {
         p.mesh.material.opacity = (1 - u) * (p.isSpark ? 0.92 : 0.56);
       }
 
-      // 2. Idle Roam / Zen AFK spontaneous gadget play scheduler!
+      // 2. Idle Roam / Zen AFK spontaneous gadget play scheduler (rotates across all 4 whimsical gadgets!)
       if (state.mode === 'none') {
         if (isIdleRoam && canAutoFly) {
           state.autoCooldown -= dt;
           if (state.autoCooldown <= 0) {
-            const pick = Math.random() < 0.52 ? 'copter' : 'jetpack';
+            const choices = ALL_GADGETS.filter((g) => g !== state.lastAutoMode);
+            const pick = choices[Math.floor(Math.random() * choices.length)];
+            state.lastAutoMode = pick;
             startFlight(pick, true);
             state.autoCooldown = 36.0 + Math.random() * 16.0;
             if (state.onAutoStart) state.onAutoStart(pick);
@@ -261,8 +289,18 @@ export function buildFlightGadgetSystem(scene) {
         companionChar.velY = Math.cos(elapsed * 2.5 + 1.1) * 0.35;
       }
 
-      // 4. Emit cute storybook exhaust clouds / copter breeze sparkles from BOTH piggies!
-      emitAccum += dt * (state.mode === 'jetpack' ? (ascendHeld ? 36 : 24) : 10);
+      // 4. Emit cute storybook exhaust clouds / nimbus wisps / Kiki stardust from BOTH piggies!
+      const emitRate =
+        state.mode === 'jetpack'
+          ? ascendHeld
+            ? 36
+            : 24
+          : state.mode === 'broom'
+            ? 20
+            : state.mode === 'cloud'
+              ? 16
+              : 10;
+      emitAccum += dt * emitRate;
       while (emitAccum >= 1) {
         emitAccum -= 1;
         for (const [m, st] of [
@@ -274,6 +312,9 @@ export function buildFlightGadgetSystem(scene) {
           if (state.mode === 'jetpack' && m.getJetNozzleWorldPositions) {
             m.getJetNozzleWorldPositions(_pL, _pR);
             spawnParticle(Math.random() < 0.5 ? _pL : _pR, _up, 'jetpack', ascendHeld || state.thrustIntensity > 0.78);
+          } else if ((state.mode === 'cloud' || state.mode === 'broom') && m.getMountTailWorldPosition) {
+            m.getMountTailWorldPosition(state.mode, _pL);
+            spawnParticle(_pL, _up, state.mode, ascendHeld);
           } else if (state.mode === 'copter') {
             _pL.copy(m.root.position).addScaledVector(_up, 1.85);
             spawnParticle(_pL, _up, 'copter', false);
