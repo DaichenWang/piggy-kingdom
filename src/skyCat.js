@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=64';
+import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=65';
 
 /**
  * 「天上掉猫猫」Romantic Lucky Sky-Kitty Meteor Event:
@@ -92,7 +92,32 @@ function createTranslucentStarlightKitty() {
     cheek.position.set(side * 0.125, -0.025, 0.165);
     cheek.rotation.y = side * 0.45;
     head.add(cheek);
+
+    // Delicate luminous starlight whiskers (2 per cheek)
+    for (const wy of [-0.012, -0.040]) {
+      const whisk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.004, 0.0025, 0.13, 5),
+        earInnerMat
+      );
+      whisk.position.set(side * 0.17, wy, 0.14);
+      whisk.rotation.z = Math.PI * 0.5 + side * (wy > -0.02 ? -0.14 : 0.12);
+      whisk.rotation.y = -side * 0.35;
+      head.add(whisk);
+    }
   }
+
+  // Tiny levitating golden starlight halo hovering delicately above the kitty's ears!
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0xffe994,
+    transparent: true,
+    opacity: 0.78,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const kittyHalo = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.011, 8, 22), haloMat);
+  kittyHalo.position.set(0, 0.27, 0.0);
+  kittyHalo.rotation.x = Math.PI * 0.5;
+  head.add(kittyHalo);
 
   // Tiny pink kitty nose
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), earInnerMat);
@@ -131,7 +156,7 @@ function createTranslucentStarlightKitty() {
   aura.scale.setScalar(1.85);
   kitty.add(aura);
 
-  return { group: kitty, bodyMat, heartCore, tail, aura };
+  return { group: kitty, bodyMat, heartCore, tail, aura, kittyHalo, haloMat };
 }
 
 export function buildSkyCatEvent(scene) {
@@ -249,6 +274,10 @@ export function buildSkyCatEvent(scene) {
 
       kitty.heartCore.rotation.y = elapsed * 2.5;
       kitty.tail.rotation.y = Math.sin(elapsed * 6.5) * 0.22;
+      if (kitty.kittyHalo) {
+        kitty.kittyHalo.position.y = 0.27 + Math.sin(elapsed * 4.2) * 0.018;
+        kitty.kittyHalo.rotation.z = elapsed * 1.4;
+      }
 
       if (this.phase === 'falling') {
         this.stageT += dt / 2.4;
@@ -332,6 +361,7 @@ export function buildSkyCatEvent(scene) {
         kitty.group.scale.setScalar(1.0 * (0.4 + fadeOut * 0.6));
         kitty.bodyMat.opacity = 0.56 * fadeOut;
         kitty.aura.material.opacity = 0.78 * fadeOut;
+        if (kitty.haloMat) kitty.haloMat.opacity = 0.78 * fadeOut;
 
         blessingGroup.position.copy(activeChar.model.root.position).addScaledVector(up, 1.25);
         blessingGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);

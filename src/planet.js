@@ -3,8 +3,8 @@ import {
   createGlowSpriteTexture,
   createCrescentMoonTexture,
   createGoldenStarSpriteTexture,
-} from './textures.js?v=64';
-import { getPathFactor } from './paths.js?v=64';
+} from './textures.js?v=65';
+import { getPathFactor } from './paths.js?v=65';
 
 /**
  * Indie-Studio Spherical Planet Terrain, Natural Meandering River,
@@ -611,12 +611,15 @@ function buildHandPaintedWater(scene) {
         float foam = clamp(brokenDabs * 0.86 + shoreDots, 0.0, 1.0);
         vec3 col = mix(baseCol, uFoamCol, foam * (1.0 - uNightFactor * 0.38));
 
-        // 5. Crisp tiny sunlit / moonlit white specular sparkle flecks dancing across the ripples!
+        // 5. Crisp tiny sunlit / moonlit white specular sparkle flecks + dreamy nighttime star-reflections!
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
         vec3 halfVec = normalize(normalize(uLightDir) + viewDir);
         float specMask = pow(max(0.0, dot(vNormalW, halfVec)), 28.0);
-        float twinkle = smoothstep(0.76, 0.94, nFine) * smoothstep(0.45, 0.85, sin(uTime * 3.2 + uvStream.x * 3.1));
-        col += vec3(1.0, 0.98, 0.90) * (specMask * 0.35 + twinkle * (0.28 + specMask * 0.85));
+        float twinkle = smoothstep(0.74, 0.93, nFine) * smoothstep(0.42, 0.84, sin(uTime * 3.2 + uvStream.x * 3.1));
+        float causticRibbon = smoothstep(0.58, 0.86, vnoise(uvStream * 1.25 + vec2(-uTime * 0.45, uTime * 0.28))) * (1.0 - uNightFactor * 0.7) * smoothstep(0.18, 0.60, d);
+        float starReflect = uNightFactor * smoothstep(0.84, 0.97, vnoise(vec2(vDir.x * 95.0, vDir.z * 95.0) + vec2(uTime * 0.18, -uTime * 0.14))) * smoothstep(0.22, 0.65, d);
+        col += vec3(1.0, 0.98, 0.90) * (specMask * 0.36 + twinkle * (0.30 + specMask * 0.85) + causticRibbon * 0.10);
+        col += vec3(1.0, 0.93, 0.72) * starReflect * 0.68;
 
         // 6. Soft hazy sky reflection on grazing angles
         float fresnel = pow(1.0 - max(0.0, dot(vNormalW, viewDir)), 2.6);
