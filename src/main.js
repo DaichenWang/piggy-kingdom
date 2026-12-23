@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=46';
+import { StyleManager } from './textures.js?v=47';
 import {
   ANCHORS,
   WATER_R,
@@ -11,21 +11,21 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=46';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=46';
-import { preloadBlenderAssets } from './modelLoader.js?v=46';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=46';
-import { buildWorldObjects } from './worldObjects.js?v=46';
-import { buildSkyCapsuleTrain } from './train.js?v=46';
-import { buildWorldCats } from './worldCats.js?v=46';
-import { buildBrushlandGrass } from './grass.js?v=46';
-import { buildSkyCatEvent } from './skyCat.js?v=46';
-import { buildWhirlwindEvent } from './whirlwind.js?v=46';
-import { buildWeatherSystem } from './weather.js?v=46';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=46';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=46';
-import { DailyDialogueManager } from './dialogues.js?v=46';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=46';
+} from './planet.js?v=47';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=47';
+import { preloadBlenderAssets } from './modelLoader.js?v=47';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=47';
+import { buildWorldObjects } from './worldObjects.js?v=47';
+import { buildSkyCapsuleTrain } from './train.js?v=47';
+import { buildWorldCats } from './worldCats.js?v=47';
+import { buildBrushlandGrass } from './grass.js?v=47';
+import { buildSkyCatEvent } from './skyCat.js?v=47';
+import { buildWhirlwindEvent } from './whirlwind.js?v=47';
+import { buildWeatherSystem } from './weather.js?v=47';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=47';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=47';
+import { DailyDialogueManager } from './dialogues.js?v=47';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=47';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -1068,13 +1068,30 @@ function toggleTrainRide() {
   audio.playSoftClick();
   if (!isStarted) startExperience();
 
+  if (whirlwind.isActive) {
+    showToast('🌪️ 正在随风飘浮', '等小猪撑着小伞软绵绵落地后，再乘坐海云台小火车吧！', 3000);
+    return;
+  }
+
   if (skyTrain.isRiding) {
     const landDir = skyTrain.exitTrain();
     const ref = Math.abs(landDir.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
     const side = new THREE.Vector3().crossVectors(landDir, ref).normalize();
+    const back = new THREE.Vector3().crossVectors(side, landDir).normalize();
     queenState.dir.copy(landDir);
-    const compLand = landDir.clone().addScaledVector(side, 0.045).normalize();
-    generalState.dir.copy(isDryOrBridge(compLand) ? compLand : landDir);
+
+    // Find a strictly dry & obstacle-free landing spot right beside Queen for General!
+    let bestComp = landDir.clone();
+    for (const [sx, bx] of [[0.045, 0], [-0.045, 0], [0, 0.045], [0, -0.045]]) {
+      const cand = landDir.clone().addScaledVector(side, sx).addScaledVector(back, bx).normalize();
+      if (isDryOrBridge(cand) && getObstacleClearance(cand, null) >= 0) {
+        bestComp = cand;
+        break;
+      }
+    }
+    generalState.dir.copy(bestComp);
+    queenState.vel.set(0, 0, 0);
+    generalState.vel.set(0, 0, 0);
     queenState.jumpY = 0;
     generalState.jumpY = 0;
     queenState.velY = 0;
@@ -1135,15 +1152,24 @@ function updateWonderHUD() {
 }
 
 function teleportToDir(targetDir, lookTargetDir, greetingText) {
+  if (whirlwind.isActive) {
+    showToast('🌪️ 正在随风飘浮', '等小猪撑着小伞安全落地后，再传送去下一个景点吧！', 3000);
+    return;
+  }
   if (skyTrain.isRiding) toggleTrainRide();
   const safeTarget = isDryOrBridge(targetDir) ? targetDir.clone() : activeChar.dir.clone();
   activeChar.dir.copy(safeTarget);
+  activeChar.vel.set(0, 0, 0);
+  activeChar.jumpY = 0;
+  activeChar.velY = 0;
   if (lookTargetDir) {
-    activeChar.forward.copy(lookTargetDir).sub(activeChar.dir).normalize();
+    const lookDiff = lookTargetDir.clone().sub(activeChar.dir);
+    if (lookDiff.lengthSq() > 1e-4) activeChar.forward.copy(lookDiff).normalize();
   }
   if (activeChar.forward.lengthSq() < 1e-4) activeChar.forward.set(0, 0, 1);
   const compCand = safeTarget.clone().addScaledVector(activeChar.forward, -0.055).normalize();
-  companionChar.dir.copy(isDryOrBridge(compCand) ? compCand : safeTarget);
+  companionChar.dir.copy(isDryOrBridge(compCand) && getObstacleClearance(compCand, null) >= 0 ? compCand : safeTarget);
+  companionChar.vel.set(0, 0, 0);
   realignCamHeadingToActiveChar();
   isOverview = false;
   btnOverview.classList.remove('active');
@@ -1232,9 +1258,16 @@ function buildWorldMapDestinations() {
   }
 }
 
+function isWorldMapOpen() {
+  return !!(elWorldMapModal && elWorldMapModal.classList.contains('visible'));
+}
+
 function openWorldMapModal() {
   if (!elWorldMapModal) return;
   clearAllKeys();
+  exitPointerLockSafe();
+  closeWardrobe();
+  closeHelpDrawer();
   audio.playSoftClick();
   elGuidePanel.classList.remove('visible');
   elAudioPanel.classList.remove('visible');
@@ -1637,7 +1670,12 @@ function selectCharacter(targetId, announce = true) {
   companionChar = otherState;
   activeChar.prevDir.copy(activeChar.dir);
   prevCamUp.copy(activeChar.dir);
-  camHeading.sub(activeChar.dir.clone().multiplyScalar(camHeading.dot(activeChar.dir))).normalize();
+  camHeading.sub(activeChar.dir.clone().multiplyScalar(camHeading.dot(activeChar.dir)));
+  if (camHeading.lengthSq() < 1e-4) {
+    realignCamHeadingToActiveChar();
+  } else {
+    camHeading.normalize();
+  }
   updateCharBadge();
 
   if (isWardrobeOpen) {
@@ -1725,6 +1763,10 @@ function renderWardrobePanel() {
 function openWardrobe() {
   if (!elWardrobePanel) return;
   if (!isStarted) startExperience();
+  if (whirlwind.isActive) {
+    showToast('🌪️ 正在随风飘浮', '等小猪落地后再打开时装衣橱换装吧！', 3000);
+    return;
+  }
   if (skyTrain.isRiding) toggleTrainRide();
   clearAllKeys();
   exitPointerLockSafe();
@@ -1799,6 +1841,7 @@ function toggleOverview() {
   isOverview = !isOverview;
   btnOverview.classList.toggle('active', isOverview);
   if (isOverview) {
+    exitPointerLockSafe();
     const p = activeChar.dir;
     overviewPhi = Math.acos(THREE.MathUtils.clamp(p.y, -0.95, 0.95));
     overviewTheta = Math.atan2(p.x, p.z);
@@ -1814,8 +1857,14 @@ function toggleZenIdle() {
   elZenExit.classList.toggle('visible', isZenIdle);
   if (isZenIdle) {
     preZenActionMode = actionMode;
+    clearAllKeys();
+    exitPointerLockSafe();
+    closeWardrobe();
+    closeToolbox();
+    closeHelpDrawer();
     elGuidePanel.classList.remove('visible');
     elAudioPanel.classList.remove('visible');
+    if (btnGuide) btnGuide.classList.remove('active');
     closeWorldMapModal();
     audio.unlock();
     if (actionMode !== 'idle_roam') {
@@ -2197,13 +2246,20 @@ window.addEventListener('keydown', (e) => {
     if (btnGuide) btnGuide.classList.remove('active');
     return;
   }
+  // Never fire in-world shortcuts behind the Welcome Overlay or World Map Modal!
+  if (!isStarted) {
+    if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      startExperience();
+    }
+    return;
+  }
+  if (isWorldMapOpen()) return;
   if (e.code === 'Digit1' || e.key === '1') {
-    if (!isStarted) startExperience();
     selectCharacter('queen', true);
     return;
   }
   if (e.code === 'Digit2' || e.key === '2') {
-    if (!isStarted) startExperience();
     selectCharacter('general', true);
     return;
   }
@@ -2217,9 +2273,6 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (isWardrobeOpen) return;
-  if (!isStarted && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Enter'].includes(e.code)) {
-    startExperience();
-  }
   if (MOVE_CODES.has(e.code)) {
     e.preventDefault();
     audio.unlock();
@@ -2309,6 +2362,7 @@ canvas.addEventListener('pointerdown', (e) => {
     isStarted &&
     !isOverview &&
     !isWardrobeOpen &&
+    !isWorldMapOpen() &&
     !isZenIdle &&
     e.button === 0 &&
     document.pointerLockElement !== canvas &&
@@ -2327,6 +2381,9 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('pointerup', () => {
+  isDragging = false;
+});
+window.addEventListener('pointercancel', () => {
   isDragging = false;
 });
 

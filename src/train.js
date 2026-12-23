@@ -4,11 +4,11 @@ import {
   PLANET_BASE_R,
   sampleTerrain,
   getTerrainRadius,
-} from './planet.js?v=46';
-import { createGlowSpriteTexture } from './textures.js?v=46';
-import { registerClearing } from './paths.js?v=46';
-import { createTicketPiggy } from './characters.js?v=46';
-import { instantiateBlenderAsset } from './modelLoader.js?v=46';
+} from './planet.js?v=47';
+import { createGlowSpriteTexture } from './textures.js?v=47';
+import { registerClearing } from './paths.js?v=47';
+import { createTicketPiggy } from './characters.js?v=47';
+import { instantiateBlenderAsset } from './modelLoader.js?v=47';
 
 /**
  * 360° Elevated Busan Haeundae Sky Capsule Train (釜山海云台天空胶囊小火车)
