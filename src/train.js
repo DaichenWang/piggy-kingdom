@@ -4,11 +4,11 @@ import {
   PLANET_BASE_R,
   sampleTerrain,
   getTerrainRadius,
-} from './planet.js?v=47';
-import { createGlowSpriteTexture } from './textures.js?v=47';
-import { registerClearing } from './paths.js?v=47';
-import { createTicketPiggy } from './characters.js?v=47';
-import { instantiateBlenderAsset } from './modelLoader.js?v=47';
+} from './planet.js?v=48';
+import { createGlowSpriteTexture } from './textures.js?v=48';
+import { registerClearing } from './paths.js?v=48';
+import { createTicketPiggy } from './characters.js?v=48';
+import { instantiateBlenderAsset } from './modelLoader.js?v=48';
 
 /**
  * 360° Elevated Busan Haeundae Sky Capsule Train (釜山海云台天空胶囊小火车)
@@ -480,10 +480,11 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
 
   function findSafeDisembarkDir(pod) {
     const offsets = [
-      [0, 3.8],
-      [0, -3.8],
-      [2.4, 4.4],
-      [-2.4, -4.4],
+      [0, -4.2],
+      [0, 4.2],
+      [2.6, -4.6],
+      [-2.6, 4.6],
+      [4.5, -3.6],
     ];
     for (const [fx, sz] of offsets) {
       const candidate = pod.dir
@@ -491,6 +492,8 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
         .addScaledVector(pod.forward, fx / PLANET_BASE_R)
         .addScaledVector(pod.side, sz / PLANET_BASE_R)
         .normalize();
+      // Never disembark underneath the elevated wooden station platform deck!
+      if (candidate.distanceTo(stationDir) * PLANET_BASE_R < 4.8) continue;
       const t = sampleTerrain(candidate);
       if (!t.isWater && t.radius > WATER_R + 0.18) {
         return candidate;

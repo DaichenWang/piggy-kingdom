@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=47';
+import { StyleManager } from './textures.js?v=48';
 import {
   ANCHORS,
   WATER_R,
@@ -11,21 +11,21 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=47';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=47';
-import { preloadBlenderAssets } from './modelLoader.js?v=47';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=47';
-import { buildWorldObjects } from './worldObjects.js?v=47';
-import { buildSkyCapsuleTrain } from './train.js?v=47';
-import { buildWorldCats } from './worldCats.js?v=47';
-import { buildBrushlandGrass } from './grass.js?v=47';
-import { buildSkyCatEvent } from './skyCat.js?v=47';
-import { buildWhirlwindEvent } from './whirlwind.js?v=47';
-import { buildWeatherSystem } from './weather.js?v=47';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=47';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=47';
-import { DailyDialogueManager } from './dialogues.js?v=47';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=47';
+} from './planet.js?v=48';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=48';
+import { preloadBlenderAssets } from './modelLoader.js?v=48';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=48';
+import { buildWorldObjects } from './worldObjects.js?v=48';
+import { buildSkyCapsuleTrain } from './train.js?v=48';
+import { buildWorldCats } from './worldCats.js?v=48';
+import { buildBrushlandGrass } from './grass.js?v=48';
+import { buildSkyCatEvent } from './skyCat.js?v=48';
+import { buildWhirlwindEvent } from './whirlwind.js?v=48';
+import { buildWeatherSystem } from './weather.js?v=48';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=48';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=48';
+import { DailyDialogueManager } from './dialogues.js?v=48';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=48';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
