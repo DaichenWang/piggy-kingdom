@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=49';
+import { StyleManager } from './textures.js?v=50';
 import {
   ANCHORS,
   WATER_R,
@@ -11,21 +11,21 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=49';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=49';
-import { preloadBlenderAssets } from './modelLoader.js?v=49';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=49';
-import { buildWorldObjects } from './worldObjects.js?v=49';
-import { buildSkyCapsuleTrain } from './train.js?v=49';
-import { buildWorldCats } from './worldCats.js?v=49';
-import { buildBrushlandGrass } from './grass.js?v=49';
-import { buildSkyCatEvent } from './skyCat.js?v=49';
-import { buildWhirlwindEvent } from './whirlwind.js?v=49';
-import { buildWeatherSystem } from './weather.js?v=49';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=49';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=49';
-import { DailyDialogueManager } from './dialogues.js?v=49';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=49';
+} from './planet.js?v=50';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=50';
+import { preloadBlenderAssets } from './modelLoader.js?v=50';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=50';
+import { buildWorldObjects } from './worldObjects.js?v=50';
+import { buildSkyCapsuleTrain } from './train.js?v=50';
+import { buildWorldCats } from './worldCats.js?v=50';
+import { buildBrushlandGrass } from './grass.js?v=50';
+import { buildSkyCatEvent } from './skyCat.js?v=50';
+import { buildWhirlwindEvent } from './whirlwind.js?v=50';
+import { buildWeatherSystem } from './weather.js?v=50';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=50';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=50';
+import { DailyDialogueManager } from './dialogues.js?v=50';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=50';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -35,10 +35,44 @@ import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=49'
  * - Two switchable Action Modes: 🎮 自由操控 (Manual) | 🌱 放置漫游 (Idle Roam + Daily Dialogues)
  */
 
+// --- IMMEDIATE EARLY START-BUTTON BOOTSTRAP (ZERO top-level await — 100% mobile & WeChat compatible!) ---
+const earlyStartBtn = document.getElementById('start-btn');
+const audio = new CozyAudio();
+let bootReady = false;
+let pendingEarlyStart = false;
+let bootDoneCount = 0;
+let bootTotalCount = 5;
+
+function refreshEarlyStartBtn() {
+  if (!earlyStartBtn || bootReady) return;
+  earlyStartBtn.classList.add('is-loading');
+  earlyStartBtn.textContent = pendingEarlyStart
+    ? `正在降落到猪猪国 (${bootDoneCount}/${bootTotalCount})...`
+    : `正在准备星球模型 (${bootDoneCount}/${bootTotalCount})...`;
+}
+
+if (earlyStartBtn) {
+  refreshEarlyStartBtn();
+  const onEarlyTap = () => {
+    audio.unlock();
+    if (bootReady) return;
+    pendingEarlyStart = true;
+    refreshEarlyStartBtn();
+  };
+  earlyStartBtn.addEventListener('click', onEarlyTap);
+  earlyStartBtn.addEventListener('touchend', onEarlyTap, { passive: true });
+}
+
+async function bootPiggyKingdom() {
 // --- SCENE & RENDERER ---
+const isCoarseMobile =
+  typeof window !== 'undefined' &&
+  window.matchMedia &&
+  window.matchMedia('(pointer: coarse)').matches &&
+  window.innerWidth < 960;
 const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isCoarseMobile, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarseMobile ? 1.25 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -55,7 +89,7 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff7e0, 1.7);
 sunLight.position.set(52, 84, 42);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.mapSize.set(isCoarseMobile ? 512 : 1024, isCoarseMobile ? 512 : 1024);
 sunLight.shadow.camera.near = 18;
 sunLight.shadow.camera.far = 200;
 const dShadow = 48;
@@ -71,8 +105,12 @@ const rimLight = new THREE.DirectionalLight(0x9fc4f5, 0.36);
 rimLight.position.set(-55, -44, -46);
 scene.add(rimLight);
 
-// --- PRELOAD ALL 4 BLENDER 5.3.1 STUDIO GLB ASSET PACKS BEFORE BUILDING WORLD ---
-await preloadBlenderAssets();
+// --- PRELOAD ALL BLENDER 5.3.1 STUDIO GLB ASSET PACKS WITH LIVE MOBILE PROGRESS & RETRY ---
+await preloadBlenderAssets((done, total) => {
+  bootDoneCount = done;
+  bootTotalCount = total;
+  refreshEarlyStartBtn();
+});
 
 // --- SKY TRAIN FIRST (so worldObjects trees strictly avoid the elevated viaduct!), THEN WORLD, CATS, GRASS ---
 const styleManager = new StyleManager();
@@ -86,7 +124,6 @@ const grass = buildBrushlandGrass(scene);
 const skyCat = buildSkyCatEvent(scene);
 const whirlwind = buildWhirlwindEvent(scene);
 const weather = buildWeatherSystem(scene);
-const audio = new CozyAudio();
 const dialogueManager = new DailyDialogueManager();
 
 // Shimmering mango-gold「奶娃的祝福」aura orbiting around the blessed piggy!
@@ -2057,6 +2094,18 @@ function startExperience() {
 
 // --- EVENT LISTENERS ---
 elStartBtn.addEventListener('click', startExperience);
+elStartBtn.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  startExperience();
+});
+bootReady = true;
+if (elStartBtn) {
+  elStartBtn.classList.remove('is-loading');
+  elStartBtn.textContent = '踏入猪猪国';
+}
+if (pendingEarlyStart) {
+  startExperience();
+}
 elZenExit.addEventListener('click', toggleZenIdle);
 if (elBiomeCard) {
   elBiomeCard.addEventListener('click', openWorldMapModal);
@@ -3332,3 +3381,12 @@ syncCharacterTransform(queenState, 0.016, 0);
 syncCharacterTransform(generalState, 0.016, 0);
 camPosSmooth.set(0, 56, 30);
 animate();
+}
+
+bootPiggyKingdom().catch((err) => {
+  console.error('[PiggyKingdom] Boot failed:', err);
+  if (earlyStartBtn) {
+    earlyStartBtn.textContent = '加载遇到网络波动，请点此刷新重试';
+    earlyStartBtn.onclick = () => window.location.reload();
+  }
+});

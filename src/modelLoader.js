@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { GLTFLoader } from '../vendor/GLTFLoader.js?v=49';
+import { GLTFLoader } from '../vendor/GLTFLoader.js?v=50';
 
 /**
  * Unified Blender 5.3.1 GLB Asset Bank & 三渲二 (3D-to-2D) Storybook Material Remapper.
@@ -9,46 +9,73 @@ import { GLTFLoader } from '../vendor/GLTFLoader.js?v=49';
  */
 
 const PACK_URLS = {
-  flora: './assets/models/ghibli_flora.glb?v=49',
-  characters: './assets/models/ghibli_characters.glb?v=49',
-  architecture: './assets/models/ghibli_architecture.glb?v=49',
-  trainClouds: './assets/models/ghibli_train_clouds.glb?v=49',
-  fashion: './assets/models/ghibli_fashion.glb?v=49',
+  flora: './assets/models/ghibli_flora.glb?v=50',
+  characters: './assets/models/ghibli_characters.glb?v=50',
+  architecture: './assets/models/ghibli_architecture.glb?v=50',
+  trainClouds: './assets/models/ghibli_train_clouds.glb?v=50',
+  fashion: './assets/models/ghibli_fashion.glb?v=50',
 };
 
 const loadedPacks = {};
 const partLookup = {}; // packName -> Map<nodeName, THREE.Object3D>
 
-export async function preloadBlenderAssets() {
+export async function preloadBlenderAssets(onProgress = null) {
   const loader = new GLTFLoader();
   const entries = Object.entries(PACK_URLS);
+  const total = entries.length;
+  let done = 0;
+
+  if (onProgress) onProgress(0, total);
+
+  function loadPackWithTimeout(packName, url, timeoutMs = 18000) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(ok);
+      };
+      const timer = setTimeout(() => {
+        console.warn(`[BlenderAssetBank] Timeout loading ${packName} (${url})`);
+        finish(false);
+      }, timeoutMs);
+
+      loader.load(
+        url,
+        (gltf) => {
+          loadedPacks[packName] = gltf.scene;
+          const map = new Map();
+          gltf.scene.traverse((obj) => {
+            if (obj.name) {
+              map.set(obj.name, obj);
+            }
+          });
+          partLookup[packName] = map;
+          finish(true);
+        },
+        undefined,
+        (err) => {
+          console.error(`[BlenderAssetBank] Failed loading ${packName} (${url}):`, err);
+          finish(false);
+        }
+      );
+    });
+  }
 
   await Promise.all(
-    entries.map(
-      ([packName, url]) =>
-        new Promise((resolve) => {
-          loader.load(
-            url,
-            (gltf) => {
-              loadedPacks[packName] = gltf.scene;
-              const map = new Map();
-              gltf.scene.traverse((obj) => {
-                if (obj.name) {
-                  map.set(obj.name, obj);
-                }
-              });
-              partLookup[packName] = map;
-              resolve(true);
-            },
-            undefined,
-            (err) => {
-              console.error(`[BlenderAssetBank] Failed loading ${packName} (${url}):`, err);
-              partLookup[packName] = new Map();
-              resolve(false);
-            }
-          );
-        })
-    )
+    entries.map(async ([packName, url]) => {
+      let ok = await loadPackWithTimeout(packName, url, 18000);
+      if (!ok) {
+        // Automatic 1-time retry on flaky mobile cellular networks!
+        ok = await loadPackWithTimeout(packName, url, 20000);
+      }
+      if (!ok && !partLookup[packName]) {
+        partLookup[packName] = new Map();
+      }
+      done += 1;
+      if (onProgress) onProgress(done, total);
+    })
   );
   return loadedPacks;
 }

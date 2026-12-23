@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=49';
+import { createGlowSpriteTexture } from './textures.js?v=50';
 import {
   ANCHORS,
   WATER_R,
@@ -8,10 +8,10 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=49';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=49';
-import { createMouseChef, createNaiwa } from './characters.js?v=49';
-import { instantiateBlenderAsset } from './modelLoader.js?v=49';
+} from './planet.js?v=50';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=50';
+import { createMouseChef, createNaiwa } from './characters.js?v=50';
+import { instantiateBlenderAsset } from './modelLoader.js?v=50';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
