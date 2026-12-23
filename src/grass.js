@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { GLTFLoader } from '../vendor/GLTFLoader.js?v=62';
-import { WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=62';
-import { getPathFactor, isInsideHouseFloor } from './paths.js?v=62';
-import { createPainterlyGrassBladeTexture } from './textures.js?v=62';
+import { GLTFLoader } from '../vendor/GLTFLoader.js?v=63';
+import { WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=63';
+import { getPathFactor, isInsideHouseFloor } from './paths.js?v=63';
+import { createPainterlyGrassBladeTexture } from './textures.js?v=63';
 
 /**
  * Blender 5.3.1 × Brushland × Studio Ghibli Velvety Meadow Grass Sea!
@@ -363,7 +363,7 @@ export function buildBrushlandGrass(scene) {
 
   const loader = new GLTFLoader();
   loader.load(
-    './assets/models/brushland_grass.glb?v=62',
+    './assets/models/brushland_grass.glb?v=63',
     (gltf) => {
       let lushGeo = null;
       let flowerGeo = null;

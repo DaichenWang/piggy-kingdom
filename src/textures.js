@@ -943,11 +943,12 @@ export function createWillowFrondTexture() {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, w, h);
 
-  // Draw 3 delicate slender drooping willow twigs with staggered feathery pointed leaves
+  // Draw 4 delicate slender drooping willow twigs with staggered feathery sunlit leaves
   const stems = [
-    { x: 30, sway: -6, col: '#79b864', leafCol: '#9ad47b' },
-    { x: 64, sway: 4, col: '#69a659', leafCol: '#88c76f' },
-    { x: 98, sway: -5, col: '#77b364', leafCol: '#a7de87' },
+    { x: 20, sway: -5, col: '#77b862', leafCol: '#99d67a' },
+    { x: 48, sway: 5, col: '#67a657', leafCol: '#87c96e' },
+    { x: 78, sway: -4, col: '#74b362', leafCol: '#a6e086' },
+    { x: 106, sway: 4, col: '#6aa858', leafCol: '#93d175' },
   ];
 
   for (const st of stems) {
