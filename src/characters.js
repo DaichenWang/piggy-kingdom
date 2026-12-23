@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { instantiateBlenderAsset } from './modelLoader.js?v=51';
+import { instantiateBlenderAsset } from './modelLoader.js?v=52';
 
 /**
  * Blender 5.3.1 Studio-Sculpted 三渲二 (3D-to-2D) Character Cast for《猪猪国》(Piggy Kingdom)!
@@ -94,6 +94,128 @@ function populateHeldUmbrellas(umbrellaPivot, styleManager) {
     }
   }
   return models;
+}
+
+/**
+ * Mounts 3D Blender-sculpted Flying Play Gadgets (`Prop_BambooCopter` on head, `Prop_Jetpack` on back)
+ * onto Piggy Queen & Piggy General, with articulated rotor spin, blur disc, flickering twin jet flames,
+ * and automatic non-clipping visibility management!
+ */
+function populateFlightGadgets(face, bodyPivot, fashionRig, styleManager) {
+  const copterPivot = new THREE.Group();
+  copterPivot.name = 'Flight_CopterPivot';
+  copterPivot.position.set(0, 0.40, 0.0);
+  copterPivot.visible = false;
+  face.add(copterPivot);
+
+  const copterModel = instantiateBlenderAsset('fashion', 'Prop_BambooCopter', styleManager, {
+    keepOutline: true,
+    outlineColor: 0x5c4a45,
+    outlineThickness: 0.020,
+  });
+  let rotorPivot = null;
+  let blurDisc = null;
+  if (copterModel) {
+    copterPivot.add(copterModel);
+    rotorPivot = copterModel.getObjectByName('Copter_Rotor');
+    blurDisc = copterModel.getObjectByName('Copter_BlurDisc');
+    if (blurDisc) {
+      blurDisc.traverse((ch) => {
+        if (ch.isMesh && ch.material) {
+          ch.material = ch.material.clone();
+          ch.material.transparent = true;
+          ch.material.opacity = 0.24;
+          ch.material.depthWrite = false;
+        }
+      });
+    }
+  }
+
+  const jetPivot = new THREE.Group();
+  jetPivot.name = 'Flight_JetpackPivot';
+  jetPivot.position.set(0, 0.70, -0.49);
+  jetPivot.visible = false;
+  bodyPivot.add(jetPivot);
+
+  const jetModel = instantiateBlenderAsset('fashion', 'Prop_Jetpack', styleManager, {
+    keepOutline: true,
+    outlineColor: 0x5c4a45,
+    outlineThickness: 0.020,
+  });
+  let flameL = null;
+  let flameR = null;
+  if (jetModel) {
+    jetPivot.add(jetModel);
+    flameL = jetModel.getObjectByName('Jet_FlameL');
+    flameR = jetModel.getObjectByName('Jet_FlameR');
+  }
+
+  let savedCrownVis = null;
+  let savedSwordVis = null;
+  let prevGadget = 'none';
+
+  return {
+    update(gadgetMode, dt, time, thrust = 0.6) {
+      const mode = gadgetMode === 'copter' || gadgetMode === 'jetpack' ? gadgetMode : 'none';
+      if (mode !== prevGadget) {
+        // Restore any temporarily tucked default accessories cleanly
+        if (prevGadget === 'copter') {
+          if (fashionRig.defaultParts.crown && savedCrownVis !== null) {
+            fashionRig.defaultParts.crown.visible = savedCrownVis;
+          }
+          fashionRig.sockets.head.visible = true;
+          savedCrownVis = null;
+        } else if (prevGadget === 'jetpack') {
+          if (fashionRig.defaultParts.sword && savedSwordVis !== null) {
+            fashionRig.defaultParts.sword.visible = savedSwordVis;
+          }
+          fashionRig.sockets.back.visible = true;
+          savedSwordVis = null;
+        }
+
+        // Tuck conflicting hat/crown (for Bamboo Copter) or back sword/wings (for Jetpack) to guarantee ZERO clipping!
+        if (mode === 'copter') {
+          if (fashionRig.defaultParts.crown) {
+            savedCrownVis = fashionRig.defaultParts.crown.visible;
+            fashionRig.defaultParts.crown.visible = false;
+          }
+          fashionRig.sockets.head.visible = false;
+        } else if (mode === 'jetpack') {
+          if (fashionRig.defaultParts.sword) {
+            savedSwordVis = fashionRig.defaultParts.sword.visible;
+            fashionRig.defaultParts.sword.visible = false;
+          }
+          fashionRig.sockets.back.visible = false;
+        }
+        prevGadget = mode;
+      }
+
+      copterPivot.visible = mode === 'copter';
+      jetPivot.visible = mode === 'jetpack';
+
+      if (mode === 'copter' && rotorPivot) {
+        rotorPivot.rotation.y += dt * (26.0 + thrust * 10.0);
+        if (blurDisc) {
+          blurDisc.scale.setScalar(0.92 + Math.sin(time * 28.0) * 0.06);
+        }
+      }
+      if (mode === 'jetpack') {
+        const flickL = 0.78 + thrust * 0.65 + Math.sin(time * 38.0) * 0.16;
+        const flickR = 0.78 + thrust * 0.65 + Math.cos(time * 43.0 + 1.1) * 0.16;
+        if (flameL) flameL.scale.set(0.85 + thrust * 0.25, Math.max(0.25, flickL), 0.85 + thrust * 0.25);
+        if (flameR) flameR.scale.set(0.85 + thrust * 0.25, Math.max(0.25, flickR), 0.85 + thrust * 0.25);
+      }
+    },
+    getJetNozzleWorldPositions(outL, outR) {
+      if (flameL && flameR) {
+        flameL.getWorldPosition(outL);
+        flameR.getWorldPosition(outR);
+      } else {
+        jetPivot.getWorldPosition(outL);
+        outR.copy(outL);
+      }
+    },
+  };
 }
 
 function easeOutBack(t) {
@@ -280,6 +402,7 @@ export function createPiggyQueen(styleManager) {
   const tail = getPivot(root, 'Queen_TailPivot');
   const fashionRig = attachFashionSockets(root, bodyPivot, face, true);
   const umbModels = populateHeldUmbrellas(fashionRig.sockets.umbrella, styleManager);
+  const flightRig = populateFlightGadgets(face, bodyPivot, fashionRig, styleManager);
   // Thick solidified royal cape with lively fluttering trail while walking, sprinting & jumping!
   const capeCloth = createClothRig(root, 'Queen_Cape', {
     trailStrength: 0.54,
@@ -309,12 +432,14 @@ export function createPiggyQueen(styleManager) {
     nameZh: '猪猪国王',
     titleZh: '戴黑框眼镜的学者女王',
     fashionRig,
-    animate(time, speedRatio, _isSwimming, isInspecting, jumpY = 0, velY = 0, umbrellaOpen = false, umbrellaStyle = 'ghibli') {
+    getJetNozzleWorldPositions: flightRig.getJetNozzleWorldPositions,
+    animate(time, speedRatio, _isSwimming, isInspecting, jumpY = 0, velY = 0, umbrellaOpen = false, umbrellaStyle = 'ghibli', flightMode = 'none', flightThrust = 0.6) {
       const dt = Math.min(0.05, Math.max(0, time - lastTime));
       lastTime = time;
-      const isAirborne = jumpY > 0.03;
+      const isGadgetFlying = flightMode === 'copter' || flightMode === 'jetpack';
+      const isAirborne = jumpY > 0.03 || isGadgetFlying;
       airBlend = THREE.MathUtils.lerp(airBlend, isAirborne ? 1 : 0, Math.min(1, dt * 16));
-      const umbTarget = umbrellaOpen ? 1 : 0;
+      const umbTarget = umbrellaOpen && !isGadgetFlying ? 1 : 0;
       const umbSpeed = umbrellaOpen ? 3.8 : 4.6;
       umbBlend = THREE.MathUtils.lerp(umbBlend, umbTarget, Math.min(1, dt * umbSpeed));
       if (Math.abs(umbBlend - umbTarget) < 0.004) umbBlend = umbTarget;
@@ -332,9 +457,10 @@ export function createPiggyQueen(styleManager) {
       const riseT = THREE.MathUtils.clamp(velY / 9.2, -1, 1);
 
       const legSwing = (0.48 + runF * 0.34) * amp;
-      const airLegX = -0.26 * riseT;
+      const dangleKick = isGadgetFlying ? Math.sin(time * 5.4) * 0.24 : 0;
+      const airLegX = isGadgetFlying ? 0.14 + dangleKick : -0.26 * riseT;
       leftLeg.rotation.x = THREE.MathUtils.lerp(s * legSwing, airLegX, airBlend);
-      rightLeg.rotation.x = THREE.MathUtils.lerp(-s * legSwing, airLegX, airBlend);
+      rightLeg.rotation.x = THREE.MathUtils.lerp(-s * legSwing, isGadgetFlying ? 0.14 - dangleKick : airLegX, airBlend);
       leftLeg.position.y =
         baseLegLY +
         Math.max(0, c) * (0.045 + runF * 0.03) * amp +
@@ -345,11 +471,10 @@ export function createPiggyQueen(styleManager) {
         airBlend * (0.035 + Math.max(0, riseT) * 0.025);
 
       const armSwing = (0.42 + runF * 0.36) * amp;
-      const airArmX = -0.34 - riseT * 0.24;
-      const airArmOut = 0.38 + Math.max(0, -riseT) * 0.16;
+      const airArmX = isGadgetFlying ? (flightMode === 'jetpack' ? -0.22 : -0.14) : -0.34 - riseT * 0.24;
+      const airArmOut = isGadgetFlying ? 0.56 + Math.sin(time * 4.2) * 0.08 : 0.38 + Math.max(0, -riseT) * 0.16;
       leftArm.rotation.x = baseArmLX + THREE.MathUtils.lerp(-s * armSwing, airArmX, airBlend);
       const normalRightX = baseArmRX + THREE.MathUtils.lerp(s * armSwing, airArmX, airBlend);
-      // Right paw smoothly raises ahead of canopy bloom to grip the umbrella handle naturally!
       rightArm.rotation.x = THREE.MathUtils.lerp(normalRightX, baseArmRX - 1.15, armUmbEase);
       const gndArmZ = isInspecting ? 0.46 : 0.05 * amp;
       leftArm.rotation.z = baseArmLZ - THREE.MathUtils.lerp(gndArmZ, airArmOut, airBlend);
@@ -360,22 +485,23 @@ export function createPiggyQueen(styleManager) {
       const hop = Math.pow(Math.abs(s), 0.72) * (0.05 + runF * 0.065) * amp;
       bodyPivot.position.y = baseBodyY + hop + breathe;
       const gndPitch = (0.06 + runF * 0.13) * amp;
-      const airPitch = -riseT * 0.09;
+      const airPitch = isGadgetFlying
+        ? (flightMode === 'jetpack' ? 0.24 + Math.min(0.16, speedRatio * 0.14) : 0.10 + Math.min(0.10, speedRatio * 0.10))
+        : -riseT * 0.09;
       bodyPivot.rotation.x = THREE.MathUtils.lerp(gndPitch, airPitch, airBlend);
-      bodyPivot.rotation.z = s * 0.015 * amp;
+      bodyPivot.rotation.z = isGadgetFlying ? Math.sin(time * 2.3) * 0.05 : s * 0.015 * amp;
       const stretchY = hop * 0.32 + Math.max(0, riseT) * 0.08 * airBlend;
       bodyPivot.scale.set(1 - stretchY * 0.45, 1 + stretchY, 1 - stretchY * 0.45);
 
-      // Body-hugging cape stays locked snug on shoulders (NO stiff cardboard pivot lift!)
-      // while vertex cloth physics drives real weight, inertia & breeze ripples!
       capePivot.rotation.x = baseCapeX;
       if (capeCloth) {
-        capeCloth.update(dt, time, speedRatio, velY, isAirborne, s);
+        capeCloth.update(dt, time, isGadgetFlying ? Math.max(speedRatio, 0.95) : speedRatio, velY, isAirborne, s);
       }
       face.rotation.y = Math.sin(time * 1.1) * 0.045 * (1 - amp * 0.6) * gnd;
       tail.rotation.z = baseTailZ + Math.sin(time * (5.5 + runF * 4.5 + airBlend * 4.0)) * 0.14;
       animateBackWings(fashionRig.sockets.back, time, Math.max(amp, airBlend * 1.15));
       updateHeldUmbrellaVisual(fashionRig.sockets.umbrella, umbModels, fashionRig.sockets.back, umbBlend, umbrellaStyle, time);
+      flightRig.update(flightMode, dt, time, flightThrust);
     },
   };
 }
@@ -404,6 +530,7 @@ export function createPiggyGeneral(styleManager) {
   const swordGroup = getPivot(root, 'General_SwordPivot');
   const fashionRig = attachFashionSockets(root, bodyPivot, face, false);
   const umbModels = populateHeldUmbrellas(fashionRig.sockets.umbrella, styleManager);
+  const flightRig = populateFlightGadgets(face, bodyPivot, fashionRig, styleManager);
   const haoriCloth = createClothRig(root, 'General_Haori', {
     trailStrength: 0.10,
     liftStrength: 0.08,
@@ -432,12 +559,14 @@ export function createPiggyGeneral(styleManager) {
     nameZh: '猪猪将军',
     titleZh: '背负巨剑的王国守护者',
     fashionRig,
-    animate(time, speedRatio, _isSwimming, _isInspecting, jumpY = 0, velY = 0, umbrellaOpen = false, umbrellaStyle = 'ghibli') {
+    getJetNozzleWorldPositions: flightRig.getJetNozzleWorldPositions,
+    animate(time, speedRatio, _isSwimming, _isInspecting, jumpY = 0, velY = 0, umbrellaOpen = false, umbrellaStyle = 'ghibli', flightMode = 'none', flightThrust = 0.6) {
       const dt = Math.min(0.05, Math.max(0, time - lastTime));
       lastTime = time;
-      const isAirborne = jumpY > 0.03;
+      const isGadgetFlying = flightMode === 'copter' || flightMode === 'jetpack';
+      const isAirborne = jumpY > 0.03 || isGadgetFlying;
       airBlend = THREE.MathUtils.lerp(airBlend, isAirborne ? 1 : 0, Math.min(1, dt * 16));
-      const umbTarget = umbrellaOpen ? 1 : 0;
+      const umbTarget = umbrellaOpen && !isGadgetFlying ? 1 : 0;
       const umbSpeed = umbrellaOpen ? 3.8 : 4.6;
       umbBlend = THREE.MathUtils.lerp(umbBlend, umbTarget, Math.min(1, dt * umbSpeed));
       if (Math.abs(umbBlend - umbTarget) < 0.004) umbBlend = umbTarget;
@@ -455,9 +584,10 @@ export function createPiggyGeneral(styleManager) {
       const riseT = THREE.MathUtils.clamp(velY / 9.2, -1, 1);
 
       const legSwing = (0.50 + runF * 0.35) * amp;
-      const airLegX = -0.26 * riseT;
+      const dangleKick = isGadgetFlying ? Math.sin(time * 5.6 + 0.9) * 0.24 : 0;
+      const airLegX = isGadgetFlying ? 0.14 + dangleKick : -0.26 * riseT;
       leftLeg.rotation.x = THREE.MathUtils.lerp(s * legSwing, airLegX, airBlend);
-      rightLeg.rotation.x = THREE.MathUtils.lerp(-s * legSwing, airLegX, airBlend);
+      rightLeg.rotation.x = THREE.MathUtils.lerp(-s * legSwing, isGadgetFlying ? 0.14 - dangleKick : airLegX, airBlend);
       leftLeg.position.y =
         baseLegLY +
         Math.max(0, c) * (0.045 + runF * 0.032) * amp +
@@ -468,8 +598,8 @@ export function createPiggyGeneral(styleManager) {
         airBlend * (0.035 + Math.max(0, riseT) * 0.025);
 
       const armSwing = (0.46 + runF * 0.38) * amp;
-      const airArmX = -0.32 - riseT * 0.22;
-      const airArmOut = 0.36 + Math.max(0, -riseT) * 0.16;
+      const airArmX = isGadgetFlying ? (flightMode === 'jetpack' ? -0.22 : -0.14) : -0.32 - riseT * 0.22;
+      const airArmOut = isGadgetFlying ? 0.54 + Math.sin(time * 4.4 + 0.6) * 0.08 : 0.36 + Math.max(0, -riseT) * 0.16;
       leftArm.rotation.x = baseArmLX + THREE.MathUtils.lerp(-s * armSwing, airArmX, airBlend);
       const normalRightX = baseArmRX + THREE.MathUtils.lerp(s * armSwing, airArmX, airBlend);
       rightArm.rotation.x = THREE.MathUtils.lerp(normalRightX, baseArmRX - 1.15, armUmbEase);
@@ -480,19 +610,23 @@ export function createPiggyGeneral(styleManager) {
       const breathe = Math.sin(time * 2.2 + 0.8) * 0.014 * (1 - amp) * gnd;
       const hop = Math.pow(Math.abs(s), 0.72) * (0.052 + runF * 0.068) * amp;
       bodyPivot.position.y = baseBodyY + hop + breathe;
-      bodyPivot.rotation.x = THREE.MathUtils.lerp((0.07 + runF * 0.14) * amp, -riseT * 0.09, airBlend);
-      bodyPivot.rotation.z = s * 0.014 * amp;
+      const airPitch = isGadgetFlying
+        ? (flightMode === 'jetpack' ? 0.24 + Math.min(0.16, speedRatio * 0.14) : 0.10 + Math.min(0.10, speedRatio * 0.10))
+        : -riseT * 0.09;
+      bodyPivot.rotation.x = THREE.MathUtils.lerp((0.07 + runF * 0.14) * amp, airPitch, airBlend);
+      bodyPivot.rotation.z = isGadgetFlying ? Math.sin(time * 2.3 + 0.8) * 0.05 : s * 0.014 * amp;
       const stretchY = hop * 0.30 + Math.max(0, riseT) * 0.08 * airBlend;
       bodyPivot.scale.set(1 - stretchY * 0.45, 1 + stretchY, 1 - stretchY * 0.45);
 
       if (haoriCloth) {
-        haoriCloth.update(dt, time, speedRatio, velY, isAirborne, s);
+        haoriCloth.update(dt, time, isGadgetFlying ? Math.max(speedRatio, 0.95) : speedRatio, velY, isAirborne, s);
       }
       swordGroup.rotation.z = baseSwordZ + s * (0.022 + runF * 0.02) * amp;
       face.rotation.y = Math.sin(time * 1.0 + 1.2) * 0.04 * (1 - amp * 0.6) * gnd;
       tail.rotation.z = baseTailZ + Math.sin(time * (5.8 + runF * 4.5 + airBlend * 4.0)) * 0.15;
       animateBackWings(fashionRig.sockets.back, time, Math.max(amp, airBlend * 1.15));
       updateHeldUmbrellaVisual(fashionRig.sockets.umbrella, umbModels, fashionRig.sockets.back, umbBlend, umbrellaStyle, time);
+      flightRig.update(flightMode, dt, time, flightThrust);
     },
   };
 }

@@ -18,7 +18,7 @@
     href="https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Noto+Serif+SC:wght@400;500;600;700&family=ZCOOL+XiaoWei&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./style.css?v=51" />
+  <link rel="stylesheet" href="./style.css?v=52" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -128,6 +128,12 @@
           </button>
           <button id="btn-view" class="tb-tile" style="--i:11" title="切换第一人称 / 第三人称视角 (Q)">
             <span class="btn-ico">👁️</span><span class="btn-lbl">第三人称</span><span class="tb-key">Q</span>
+          </button>
+          <button id="btn-copter" class="tb-tile" style="--i:12" title="戴上竹蜻蜓飞上天空（挂机时小猪也会自动飞着玩！）(3)">
+            <span class="btn-ico">🚁</span><span class="btn-lbl">竹蜻蜓</span><span class="tb-key">3</span>
+          </button>
+          <button id="btn-jetpack" class="tb-tile" style="--i:13" title="背上绘本喷气背包冲向云端（按住 Space 爬升）(4)">
+            <span class="btn-ico">🚀</span><span class="btn-lbl">喷气背包</span><span class="tb-key">4</span>
           </button>
         </div>
         <div class="tb-route-box">
@@ -240,6 +246,7 @@
             <div class="help-row"><span><kbd>B</kbd> / <kbd>G</kbd></span><em>小火车 / 手动打伞</em></div>
             <div class="help-row"><span><kbd>U</kbd> / <kbd>T</kbd></span><em>晴雨天气 / 昼夜时段</em></div>
             <div class="help-row"><span><kbd>K</kbd> / <kbd>L</kbd></span><em>掉猫猫 / 旋风奇遇</em></div>
+            <div class="help-row"><span><kbd>3</kbd> / <kbd>4</kbd></span><em>竹蜻蜓 / 喷气背包</em></div>
           </div>
         </div>
       </div>
@@ -361,6 +368,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=51"></script>
+  <script type="module" src="./src/main.js?v=52"></script>
 </body>
 </html>

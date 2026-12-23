@@ -721,4 +721,50 @@ export class CozyAudio {
       this._playFeltNote(f, 2.2, 0.085, 0.18 + i * 0.11, true);
     });
   }
+
+  /** Cozy soft bamboo-copter spin-up or storybook jetpack ignition puff (ASMR gentle!) */
+  playGadgetToggle(mode = 'copter', takeoff = true) {
+    this.unlock();
+    if (!this.ctx || !this.started || !this.sfxBus || this.muted || !this.sfxEnabled) return;
+    const t0 = this.ctx.currentTime;
+    const fBuf = this.foleyNoiseBuf || this.noiseBuf;
+
+    if (mode === 'jetpack') {
+      if (fBuf) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = fBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(takeoff ? 240 : 620, t0);
+        bp.frequency.exponentialRampToValueAtTime(takeoff ? 920 : 210, t0 + 0.42);
+        bp.Q.value = 1.4;
+        const env = this.ctx.createGain();
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(0.18, t0 + 0.06);
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.48);
+        src.connect(bp);
+        bp.connect(env);
+        env.connect(this.sfxBus);
+        src.start(t0, 0.1, 0.52);
+      }
+      const notes = takeoff ? [392.0, 523.25, 659.25] : [587.33, 440.0];
+      notes.forEach((f, i) => this._playFeltNote(f, 1.4, 0.075, i * 0.08, true));
+    } else {
+      // Gentle playful bamboo-copter flutter + ascending wooden chime
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(takeoff ? 280 : 540, t0);
+      osc.frequency.exponentialRampToValueAtTime(takeoff ? 620 : 260, t0 + 0.32);
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(0.12, t0 + 0.05);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+      osc.connect(env);
+      env.connect(this.sfxBus);
+      osc.start(t0);
+      osc.stop(t0 + 0.38);
+      const notes = takeoff ? [523.25, 659.25, 783.99] : [659.25, 523.25];
+      notes.forEach((f, i) => this._playFeltNote(f, 1.5, 0.07, i * 0.07, true));
+    }
+  }
 }

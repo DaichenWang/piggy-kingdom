@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=51';
+import { StyleManager } from './textures.js?v=52';
 import {
   ANCHORS,
   WATER_R,
@@ -11,21 +11,22 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=51';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=51';
-import { preloadBlenderAssets } from './modelLoader.js?v=51';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=51';
-import { buildWorldObjects } from './worldObjects.js?v=51';
-import { buildSkyCapsuleTrain } from './train.js?v=51';
-import { buildWorldCats } from './worldCats.js?v=51';
-import { buildBrushlandGrass } from './grass.js?v=51';
-import { buildSkyCatEvent } from './skyCat.js?v=51';
-import { buildWhirlwindEvent } from './whirlwind.js?v=51';
-import { buildWeatherSystem } from './weather.js?v=51';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=51';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=51';
-import { DailyDialogueManager } from './dialogues.js?v=51';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=51';
+} from './planet.js?v=52';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=52';
+import { preloadBlenderAssets } from './modelLoader.js?v=52';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=52';
+import { buildWorldObjects } from './worldObjects.js?v=52';
+import { buildSkyCapsuleTrain } from './train.js?v=52';
+import { buildWorldCats } from './worldCats.js?v=52';
+import { buildBrushlandGrass } from './grass.js?v=52';
+import { buildSkyCatEvent } from './skyCat.js?v=52';
+import { buildWhirlwindEvent } from './whirlwind.js?v=52';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=52';
+import { buildWeatherSystem } from './weather.js?v=52';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=52';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=52';
+import { DailyDialogueManager } from './dialogues.js?v=52';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=52';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -123,6 +124,7 @@ const worldCats = buildWorldCats(scene, styleManager, world.colliders, world.riv
 const grass = buildBrushlandGrass(scene);
 const skyCat = buildSkyCatEvent(scene);
 const whirlwind = buildWhirlwindEvent(scene);
+const flightGadgets = buildFlightGadgetSystem(scene);
 const weather = buildWeatherSystem(scene);
 const dialogueManager = new DailyDialogueManager();
 
@@ -543,8 +545,9 @@ function syncCharacterTransform(state, dt, elapsed) {
   state.isSwimming = false;
 
   const isWhirlwindFlying = whirlwind.isActive && state === activeChar;
+  const isGadgetFlying = flightGadgets.isFlying;
   const wasAir = state.jumpY > 0.02 || !state.wasGrounded;
-  if (!isWhirlwindFlying && (state.jumpY > 0 || state.velY > 0)) {
+  if (!isWhirlwindFlying && !isGadgetFlying && (state.jumpY > 0 || state.velY > 0)) {
     // Crisp Apex Legends non-floaty gravity (23.5 u/s^2)
     state.velY -= 23.5 * dt;
     state.jumpY += state.velY * dt;
@@ -584,7 +587,9 @@ function syncCharacterTransform(state, dt, elapsed) {
     state.jumpY,
     state.velY,
     umb.open,
-    umb.style
+    umb.style,
+    flightGadgets.mode,
+    flightGadgets.thrustIntensity
   );
 }
 
@@ -681,6 +686,8 @@ const btnCat = document.getElementById('btn-cat');
 const btnAudio = document.getElementById('btn-audio');
 const btnZen = document.getElementById('btn-zen');
 const btnView = document.getElementById('btn-view');
+const btnCopter = document.getElementById('btn-copter');
+const btnJetpack = document.getElementById('btn-jetpack');
 const btnGuide = document.getElementById('btn-guide');
 const btnToolbox = document.getElementById('btn-toolbox');
 const elToolboxDrawer = document.getElementById('toolbox-drawer');
@@ -1056,6 +1063,10 @@ whirlwind.onLanded = (targetChar) => {
 function triggerWhirlwindWonder() {
   audio.unlock();
   if (!isStarted) startExperience();
+  if (flightGadgets.isFlying) {
+    showToast('🚁 正在高空飞行中', '先按 3 / 4 降落回草地，就能体验龙卷风撑伞飘浮奇遇啦！', 3200);
+    return;
+  }
   if (skyTrain.isRiding) {
     showToast('🚂 正在乘坐小火车', '先按 Space / B 下车，就能在草坡上遇见调皮的龙卷风奇遇啦！', 3200);
     return;
@@ -1066,6 +1077,139 @@ function triggerWhirlwindWonder() {
   }
   whirlwind.trigger(activeChar, findSafeWhirlwindLanding, true);
 }
+
+// --- FLYING PLAY GADGETS: 🚁 竹蜻蜓 (3) & 🚀 绘本喷气背包 (4) ---
+function findNearestSafeDryLand(fromDir) {
+  const up = fromDir.clone().normalize();
+  const isSpotSafe = (cand) => {
+    const nearHouse = world.walkableHouses.some((h) => cand.distanceTo(h.dir) * WATER_R < 4.2);
+    const nearStation = skyTrain && cand.distanceTo(skyTrain.stationDir) * WATER_R < 5.0;
+    const walkInfo = getWalkableRadius(cand);
+    return !nearHouse && !nearStation && !walkInfo.onBridge && isDryOrBridge(cand) && getObstacleClearance(cand, null) > 0.45;
+  };
+  if (isSpotSafe(up)) return up;
+  const ref = Math.abs(up.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+  const t1 = new THREE.Vector3().crossVectors(up, ref).normalize();
+  const t2 = new THREE.Vector3().crossVectors(up, t1).normalize();
+  for (let ring = 1; ring <= 8; ring++) {
+    const rAng = ring * 0.035;
+    const steps = 12;
+    for (let k = 0; k < steps; k++) {
+      const a = (k / steps) * Math.PI * 2;
+      const cand = up.clone().addScaledVector(t1, Math.cos(a) * rAng).addScaledVector(t2, Math.sin(a) * rAng).normalize();
+      if (isSpotSafe(cand)) return cand;
+    }
+  }
+  return findSafeWhirlwindLanding(up);
+}
+
+function updateFlightGadgetUI() {
+  const m = flightGadgets.mode;
+  if (btnCopter) {
+    btnCopter.classList.toggle('active', m === 'copter');
+    setBtnContent(btnCopter, '🚁', m === 'copter' ? '降落蜻蜓' : '竹蜻蜓');
+  }
+  if (btnJetpack) {
+    btnJetpack.classList.toggle('active', m === 'jetpack');
+    setBtnContent(btnJetpack, '🚀', m === 'jetpack' ? '关闭喷气' : '喷气背包');
+  }
+}
+
+function stopFlightImmediatelyAndGround() {
+  if (!flightGadgets.isFlying) return;
+  const safe = findNearestSafeDryLand(activeChar.dir);
+  flightGadgets.forceStopImmediate();
+  activeChar.dir.copy(safe);
+  activeChar.jumpY = 0;
+  activeChar.velY = 0;
+  companionChar.jumpY = 0;
+  companionChar.velY = 0;
+  updateFlightGadgetUI();
+}
+
+function toggleFlightGadget(mode) {
+  audio.unlock();
+  if (!isStarted) startExperience();
+  if (skyTrain.isRiding) {
+    showToast('🚂 正在乘坐小火车', '先按 Space / B 下车，就能戴上飞行道具飞上天空啦！', 3200);
+    return;
+  }
+  if (whirlwind.isActive) {
+    showToast('🌪️ 正在随风飘浮', '等小猪撑着小伞安全落地后，再起飞吧！', 3000);
+    return;
+  }
+  if (isCharInsideAnyHouse(activeChar)) {
+    showToast('🏠 正在温暖小屋内', '先走出猪猪之家来到户外草地，再起飞不会撞到屋顶哦！', 3200);
+    return;
+  }
+
+  if (flightGadgets.mode === mode && !flightGadgets.isLanding) {
+    flightGadgets.requestLanding(findNearestSafeDryLand(activeChar.dir));
+    audio.playGadgetToggle(mode, false);
+    showToast(
+      mode === 'copter' ? '🚁 竹蜻蜓缓缓降落中' : '🚀 喷气背包轻柔着陆中',
+      '两只小猪正稳稳降落回柔软的草地上～',
+      2600
+    );
+    updateFlightGadgetUI();
+    return;
+  }
+
+  flightGadgets.startFlight(mode, false);
+  audio.playGadgetToggle(mode, true);
+  updateFlightGadgetUI();
+
+  if (mode === 'copter') {
+    showToast(
+      '🚁 竹蜻蜓起飞！',
+      '两只小猪并肩飞上云端啦！WASD 可自由飞越河流与树冠，按住 Space 爬升，再按 3 轻柔降落。',
+      4600
+    );
+    if (!isDialoguePlaying) {
+      const copterLines = [
+        '“带上竹蜻蜓飞上天空啦！从云朵旁边俯瞰猪猪国，风车和小溪都变得毛茸茸的～”',
+        '“呼呼呼～竹叶转得真轻快！将军快跟上，我们一起飞去樱花树顶上吹晚风！”',
+      ];
+      showDialogue(activeChar.model.nameZh, copterLines[Math.floor(Math.random() * copterLines.length)], 4200);
+    }
+  } else {
+    showToast(
+      '🚀 绘本喷气背包点火起飞！',
+      '双筒尾焰喷出软软的云朵与星光！WASD 飞驰、按住 Space 冲向高空，再按 4 稳稳着陆。',
+      4600
+    );
+    if (!isDialoguePlaying) {
+      const jetLines = [
+        '“绘本喷气背包点火成功！身后拖着一串奶油云朵和金色星火，好酷又好治愈呀～”',
+        '“呜呼——并肩飞过 Kelvin Grove 大风车顶上啦！高空的微风吹得星空斗篷猎猎作响！”',
+      ];
+      showDialogue(activeChar.model.nameZh, jetLines[Math.floor(Math.random() * jetLines.length)], 4200);
+    }
+  }
+}
+
+flightGadgets.onAutoStart = (mode) => {
+  updateFlightGadgetUI();
+  audio.playGadgetToggle(mode, true);
+  if (!isDialoguePlaying && isStarted) {
+    const autoLines =
+      mode === 'copter'
+        ? [
+            '“走累啦，戴上竹蜻蜓飞到半空慢慢兜一圈风吧～”',
+            '“陛下快戴好竹蜻蜓！我们飞过这条小溪去对面山坡晒晒太阳吧～”',
+          ]
+        : [
+            '“偷偷掏出绘本喷气背包点火！一起拖着云朵小尾巴飞一程吧～”',
+            '“喷气背包启动！从云端俯瞰风车、雪峰和银带小溪太治愈啦！”',
+          ];
+    showDialogue(activeChar.model.nameZh, autoLines[Math.floor(Math.random() * autoLines.length)], 4400);
+  }
+};
+
+flightGadgets.onAutoLanded = (mode) => {
+  updateFlightGadgetUI();
+  audio.playGadgetToggle(mode, false);
+};
 
 // Wire Ticket-Seller Piggy lively ambient chatter & Meadow Cat cute chatter bubbles!
 if (skyTrain.ticketPiggyInfo) {
@@ -1113,6 +1257,7 @@ function toggleTrainRide() {
     showToast('🌪️ 正在随风飘浮', '等小猪撑着小伞软绵绵落地后，再乘坐海云台小火车吧！', 3000);
     return;
   }
+  stopFlightImmediatelyAndGround();
 
   if (skyTrain.isRiding) {
     const landDir = skyTrain.exitTrain();
@@ -1212,6 +1357,7 @@ function teleportToDir(targetDir, lookTargetDir, greetingText) {
     showToast('🌪️ 正在随风飘浮', '等小猪撑着小伞安全落地后，再传送去下一个景点吧！', 3000);
     return;
   }
+  stopFlightImmediatelyAndGround();
   if (skyTrain.isRiding) toggleTrainRide();
   const safeTarget = isDryOrBridge(targetDir) ? targetDir.clone() : activeChar.dir.clone();
   activeChar.dir.copy(safeTarget);
@@ -1834,6 +1980,7 @@ function openWardrobe() {
     showToast('🌪️ 正在随风飘浮', '等小猪落地后再打开时装衣橱换装吧！', 3000);
     return;
   }
+  stopFlightImmediatelyAndGround();
   if (skyTrain.isRiding) toggleTrainRide();
   clearAllKeys();
   exitPointerLockSafe();
@@ -2176,6 +2323,8 @@ if (elWorldMapModal) {
 btnMode.addEventListener('click', toggleActionMode);
 btnStyle.addEventListener('click', toggleArtStyle);
 btnChar.addEventListener('click', switchCharacter);
+if (btnCopter) btnCopter.addEventListener('click', () => toggleFlightGadget('copter'));
+if (btnJetpack) btnJetpack.addEventListener('click', () => toggleFlightGadget('jetpack'));
 if (btnFashion) btnFashion.addEventListener('click', toggleWardrobe);
 if (btnCloseWardrobe) btnCloseWardrobe.addEventListener('click', closeWardrobe);
 if (btnWdQueen) btnWdQueen.addEventListener('click', () => selectCharacter('queen', false));
@@ -2366,6 +2515,14 @@ window.addEventListener('keydown', (e) => {
     selectCharacter('general', true);
     return;
   }
+  if ((e.code === 'Digit3' || e.key === '3') && !e.repeat) {
+    toggleFlightGadget('copter');
+    return;
+  }
+  if ((e.code === 'Digit4' || e.key === '4') && !e.repeat) {
+    toggleFlightGadget('jetpack');
+    return;
+  }
   if (e.code === 'KeyF') {
     exitPointerLockSafe();
     toggleWardrobe();
@@ -2397,6 +2554,9 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (skyTrain.isRiding) {
       toggleTrainRide();
+    } else if (flightGadgets.isFlying) {
+      // Holding Space climbs smoothly while flying Bamboo Copter or Jetpack!
+      keys['Space'] = true;
     } else if (!isOverview && !isZenIdle && actionMode === 'manual' && !e.repeat) {
       // Apex Jump Buffer (130ms) + instant mid-air Wall-Bounce!
       activeChar.jumpBufferTimer = 0.13;
@@ -2701,6 +2861,17 @@ function updateActiveMovement(dt) {
     }
 
     const moveDir = tangent.normalize();
+    if (flightGadgets.isFlying) {
+      if (!flightGadgets.isLanding) {
+        const flySpeed = flightGadgets.mode === 'jetpack' ? 5.6 : 4.5;
+        const stepAng = (flySpeed * dt) / WATER_R;
+        activeChar.dir.addScaledVector(moveDir, stepAng).normalize();
+        activeChar.forward.lerp(moveDir, Math.min(1, dt * 6)).normalize();
+        activeChar.forward.sub(activeChar.dir.clone().multiplyScalar(activeChar.forward.dot(activeChar.dir))).normalize();
+        activeChar.speedRatio = THREE.MathUtils.lerp(activeChar.speedRatio, 0.95, Math.min(1, dt * 6));
+      }
+      return;
+    }
     const strollSpeed = 2.95;
     const moved = tryAdvanceOnDryLand(activeChar, moveDir, strollSpeed, dt, companionChar.dir);
     if (!moved) {
@@ -2759,6 +2930,28 @@ function updateActiveMovement(dt) {
   const wishDir = hasInput
     ? new THREE.Vector3().addScaledVector(fwdBasis, inputZ).addScaledVector(rightBasis, inputX).normalize()
     : new THREE.Vector3();
+
+  // Smooth Free-Sky Flight Physics while riding Bamboo Copter or Jetpack (fly freely over rivers, trees & rooftops!)
+  if (flightGadgets.isFlying) {
+    if (!flightGadgets.isLanding) {
+      const isShiftBoost = !!(shiftHeld || keys['ShiftLeft'] || keys['ShiftRight']);
+      const baseFlySpd = flightGadgets.mode === 'jetpack' ? (isShiftBoost ? 9.6 : 7.0) : (isShiftBoost ? 7.6 : 5.6);
+      const targetVel = hasInput ? wishDir.clone().multiplyScalar(baseFlySpd) : new THREE.Vector3();
+      activeChar.vel.lerp(targetVel, Math.min(1, dt * 6.5));
+      const flySpd = activeChar.vel.length();
+      if (flySpd > 0.05) {
+        const flyDir = activeChar.vel.clone().divideScalar(flySpd);
+        const stepAng = (flySpd * dt) / (WATER_R + flightGadgets.altitude);
+        activeChar.dir.addScaledVector(flyDir, stepAng).normalize();
+        activeChar.forward.lerp(viewMode === 'first_person' ? fwdBasis : flyDir, Math.min(1, dt * 8)).normalize();
+        activeChar.forward.sub(activeChar.dir.clone().multiplyScalar(activeChar.forward.dot(activeChar.dir))).normalize();
+        activeChar.speedRatio = THREE.MathUtils.lerp(activeChar.speedRatio, Math.min(1.25, flySpd / 5.5), Math.min(1, dt * 8));
+      } else {
+        activeChar.speedRatio = THREE.MathUtils.lerp(activeChar.speedRatio, 0.25, Math.min(1, dt * 6));
+      }
+    }
+    return;
+  }
 
   // Reliable Sprint: holding Shift (left/right or hardware shiftKey) + moving forward (W / W+A / W+D)
   const isShiftDown = !!(shiftHeld || keys['ShiftLeft'] || keys['ShiftRight']);
@@ -2854,6 +3047,14 @@ function updateCompanionAI(dt) {
 
   if (distOnSphere > 2.35) {
     const moveDir = tangentDiff.normalize();
+    if (flightGadgets.isFlying) {
+      const followFlySpeed = Math.min(8.5, Math.max(4.0, (distOnSphere - 1.8) * 2.8));
+      companionChar.dir.addScaledVector(moveDir, (followFlySpeed * dt) / (WATER_R + flightGadgets.altitude)).normalize();
+      companionChar.forward.lerp(moveDir, Math.min(1, dt * 7)).normalize();
+      companionChar.forward.sub(companionChar.dir.clone().multiplyScalar(companionChar.forward.dot(companionChar.dir))).normalize();
+      companionChar.speedRatio = THREE.MathUtils.lerp(companionChar.speedRatio, 0.9, Math.min(1, dt * 8));
+      return;
+    }
     const followSpeed = distOnSphere > 7.5 ? 6.6 : Math.min(4.2, (distOnSphere - 2.0) * 2.2);
     const moved = tryAdvanceOnDryLand(companionChar, moveDir, followSpeed, dt, activeChar.dir);
     if (!moved && distOnSphere > 11.0) {
@@ -3292,6 +3493,25 @@ function animate() {
   const dayLight = getDayLightingState(dayCycleT);
   skyTrain.update(dt, elapsed, dayLight.nightFactor, isStarted ? activeChar.dir : null);
 
+  // Update Bamboo Copter & Jetpack flight altitude, trails, safe landing & Idle Roam spontaneous flying!
+  const canAutoFly =
+    isStarted &&
+    !skyTrain.isRiding &&
+    !isOverview &&
+    !isWardrobeOpen &&
+    !whirlwind.isActive &&
+    !isCharInsideAnyHouse(activeChar);
+  flightGadgets.update(dt, elapsed, {
+    activeChar,
+    companionChar,
+    queenModel,
+    generalModel,
+    isIdleRoam: actionMode === 'idle_roam',
+    canAutoFly,
+    ascendHeld: !!keys['Space'],
+    findSafeDryLandFn: findNearestSafeDryLand,
+  });
+
   if (skyTrain.isRiding) {
     // Seat BOTH Piggy Queen & Piggy General side-by-side inside the Busan Sky Capsule!
     const qPose = skyTrain.getSeatedWorldPose('queen');
@@ -3328,7 +3548,7 @@ function animate() {
   worldCats.update(dt, elapsed, isStarted ? activeChar.dir : null);
   skyCat.update(dt, elapsed, activeChar, isStarted && !skyTrain.isRiding);
   const canWhirlwindAuto =
-    isStarted && !skyTrain.isRiding && !isOverview && !isWardrobeOpen && !isCharInsideAnyHouse(activeChar);
+    isStarted && !skyTrain.isRiding && !flightGadgets.isFlying && !isOverview && !isWardrobeOpen && !isCharInsideAnyHouse(activeChar);
   whirlwind.update(dt, elapsed, activeChar, weather.isRaining, canWhirlwindAuto, findSafeWhirlwindLanding);
 
   // Update Cozy Rainy Weather + ASMR Rain Audio + automatic Rain Umbrella Couple Dialogue!
