@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=61';
+import { createGlowSpriteTexture } from './textures.js?v=62';
 import {
   ANCHORS,
   WATER_R,
@@ -8,10 +8,10 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=61';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=61';
-import { createMouseChef, createNaiwa } from './characters.js?v=61';
-import { instantiateBlenderAsset } from './modelLoader.js?v=61';
+} from './planet.js?v=62';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=62';
+import { createMouseChef, createNaiwa } from './characters.js?v=62';
+import { instantiateBlenderAsset } from './modelLoader.js?v=62';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -300,16 +300,23 @@ function makeAdaptiveArchedBridge(styleManager, glowMgr, length, width, leftH, r
     return Math.atan2(dyDu, length);
   };
 
-  // Tall stone bank abutments reaching cleanly from below water up to each bank landing
+  // Tall cobblestone bank abutments with stepped coping caps reaching cleanly from below water up to each bank landing
   for (const [side, bankH] of [[-1, leftH], [1, rightH]]) {
     const abutH = Math.max(1.2, bankH + 1.1);
     const abutment = styleManager.makeMesh(
-      new THREE.BoxGeometry(1.15, abutH, width + 0.36),
-      { color: 0xb0aba2, useGrain: true },
+      new THREE.BoxGeometry(1.20, abutH, width + 0.42),
+      { color: 0xb5b0a6, customMap: styleManager.stoneMasonryMap },
       { thickness: 0.03 }
     );
     abutment.position.set(side * (length * 0.48), bankH + 0.06 - abutH * 0.5, 0);
     g.add(abutment);
+
+    const coping = styleManager.makeMesh(
+      new THREE.BoxGeometry(1.32, 0.16, width + 0.56),
+      { color: 0xc9c3b8, customMap: styleManager.stoneMasonryMap }
+    );
+    coping.position.set(side * (length * 0.48), bankH + 0.09, 0);
+    g.add(coping);
   }
 
   // Timber support pilings reaching down from the bridge underside into the creek banks
@@ -319,8 +326,8 @@ function makeAdaptiveArchedBridge(styleManager, glowMgr, length, width, leftH, r
     const pileH = Math.max(1.4, py + 1.0);
     for (const sz of [-width * 0.38, width * 0.38]) {
       const pile = styleManager.makeMesh(
-        new THREE.CylinderGeometry(0.11, 0.13, pileH, 8),
-        { color: 0x6b4530, useGrain: true }
+        new THREE.CylinderGeometry(0.11, 0.135, pileH, 10),
+        { color: 0x6b4530, customMap: styleManager.treeBarkMap }
       );
       pile.position.set(px, py - pileH * 0.5 - 0.12, sz);
       g.add(pile);
@@ -336,7 +343,7 @@ function makeAdaptiveArchedBridge(styleManager, glowMgr, length, width, leftH, r
 
     const plank = styleManager.makeMesh(
       new THREE.BoxGeometry((length / segments) * 0.94, 0.17, width),
-      { color: i % 2 === 0 ? 0xc28a5e : 0xb57e54, useGrain: true },
+      { color: i % 2 === 0 ? 0xc68e62 : 0xb57f54, customMap: styleManager.woodPlankMap },
       { thickness: 0.035 }
     );
     plank.position.set(x, archY, 0);
@@ -346,31 +353,52 @@ function makeAdaptiveArchedBridge(styleManager, glowMgr, length, width, leftH, r
     if (i % 2 === 0) {
       for (const sz of [-width * 0.46, width * 0.46]) {
         const isEnd = i === 0 || i === segments - 1;
-        const postH = isEnd ? 1.25 : 0.82;
+        const postH = isEnd ? 1.28 : 0.84;
         const post = styleManager.makeMesh(
-          new THREE.CylinderGeometry(isEnd ? 0.09 : 0.058, isEnd ? 0.105 : 0.07, postH, 7),
-          { color: 0x7a4f36, useGrain: true }
+          new THREE.CylinderGeometry(isEnd ? 0.092 : 0.06, isEnd ? 0.108 : 0.072, postH, 9),
+          { color: 0x7a4f36, customMap: styleManager.woodPlankMap }
         );
         post.position.set(x, archY + postH * 0.5, sz);
         g.add(post);
 
-        if (isEnd) {
-          const cap = styleManager.makeMesh(
-            new THREE.ConeGeometry(0.19, 0.15, 6),
-            { color: 0x4f3e38, useGrain: false }
+        if (!isEnd) {
+          const knob = styleManager.makeMesh(
+            new THREE.SphereGeometry(0.078, 8, 6),
+            { color: 0xd9a756, customMap: styleManager.brushedMetalMap, specStrength: 0.28 }
           );
-          cap.position.set(x, archY + postH + 0.26, sz);
+          knob.position.set(x, archY + postH + 0.05, sz);
+          g.add(knob);
+        } else {
+          const collar = styleManager.makeMesh(
+            new THREE.CylinderGeometry(0.115, 0.115, 0.08, 10),
+            { color: 0xd9a756, customMap: styleManager.brushedMetalMap, specStrength: 0.30 }
+          );
+          collar.position.set(x, archY + postH, sz);
+          g.add(collar);
+
+          const cap = styleManager.makeMesh(
+            new THREE.ConeGeometry(0.20, 0.16, 6),
+            { color: 0x4f3e38, customMap: styleManager.brushedMetalMap, specStrength: 0.25 }
+          );
+          cap.position.set(x, archY + postH + 0.27, sz);
           g.add(cap);
+
+          const finial = styleManager.makeMesh(
+            new THREE.SphereGeometry(0.048, 8, 6),
+            { color: 0xf0c254, customMap: styleManager.brushedMetalMap, specStrength: 0.34 }
+          );
+          finial.position.set(x, archY + postH + 0.37, sz);
+          g.add(finial);
 
           const lamp = styleManager.makeMesh(
             new THREE.CylinderGeometry(0.11, 0.09, 0.22, 6),
             { color: 0xfff0be, emissive: 0xffb347, emissiveIntensity: 0.35, useGrain: false }
           );
-          lamp.position.set(x, archY + postH + 0.11, sz);
+          lamp.position.set(x, archY + postH + 0.12, sz);
           g.add(lamp);
 
           glowMgr.addEmissive(lamp, 0.16, 0.82);
-          glowMgr.addHalo(g, new THREE.Vector3(x, archY + postH + 0.12, sz), 2.1, { maxOpacity: 0.65 });
+          glowMgr.addHalo(g, new THREE.Vector3(x, archY + postH + 0.13, sz), 2.1, { maxOpacity: 0.65 });
         }
       }
     }
@@ -378,23 +406,29 @@ function makeAdaptiveArchedBridge(styleManager, glowMgr, length, width, leftH, r
 
   for (const sz of [-width * 0.46, width * 0.46]) {
     const railPts = [];
+    const midRailPts = [];
     const ribPts = [];
     for (let i = 0; i <= 16; i++) {
       const u = i / 16;
       const x = (u - 0.5) * length;
       const archY = evalY(u);
-      railPts.push(new THREE.Vector3(x, archY + 0.80, sz));
+      railPts.push(new THREE.Vector3(x, archY + 0.82, sz));
+      midRailPts.push(new THREE.Vector3(x, archY + 0.44, sz));
       ribPts.push(new THREE.Vector3(x, archY - 0.16, sz * 0.92));
     }
     const rail = styleManager.makeMesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 20, 0.055, 6, false),
-      { color: 0x8c5b3e, useGrain: true }
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 22, 0.058, 7, false),
+      { color: 0x8f5d3f, customMap: styleManager.woodPlankMap }
+    );
+    const midRail = styleManager.makeMesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(midRailPts), 20, 0.032, 6, false),
+      { color: 0x7d5036, customMap: styleManager.woodPlankMap }
     );
     const rib = styleManager.makeMesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribPts), 20, 0.10, 6, false),
-      { color: 0x6e4730, useGrain: true }
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribPts), 22, 0.105, 7, false),
+      { color: 0x6e4730, customMap: styleManager.woodPlankMap }
     );
-    g.add(rail, rib);
+    g.add(rail, midRail, rib);
   }
 
   if (withPointLight) {

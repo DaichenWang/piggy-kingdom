@@ -5,10 +5,10 @@ import {
   sampleTerrain,
   getTerrainRadius,
   placeOnSphere,
-} from './planet.js?v=61';
-import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=61';
-import { getPathFactor, registerClearing } from './paths.js?v=61';
-import { instantiateBlenderAsset } from './modelLoader.js?v=61';
+} from './planet.js?v=62';
+import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=62';
+import { getPathFactor, registerClearing } from './paths.js?v=62';
+import { instantiateBlenderAsset } from './modelLoader.js?v=62';
 
 /**
  * Non-Clipping Storybook Meadow Cats + Secret "Shooting Star on Cat's Face" Event!
