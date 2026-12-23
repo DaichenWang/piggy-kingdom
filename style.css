@@ -1511,8 +1511,37 @@ body.toast-open #zelda-banner {
 }
 
 @media (max-width: 600px) {
+  .hud-top-right {
+    top: 12px;
+    right: 10px;
+    max-width: calc(100vw - 20px);
+  }
+  .top-dock {
+    gap: 4px;
+    padding: 4px;
+  }
+  .dock-pill {
+    height: 32px;
+    padding: 0 9px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  .dock-pill kbd {
+    display: none;
+  }
   .hud-top-left {
-    top: 62px;
+    top: 58px;
+    left: 12px;
+  }
+  .hud-bottom-left {
+    left: 12px;
+    bottom: 14px;
+    max-width: 196px;
+  }
+  .hud-bottom-center {
+    right: 12px;
+    bottom: 14px;
+    left: auto;
   }
   .brand-row {
     display: none;
