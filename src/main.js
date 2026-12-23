@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=53';
+import { StyleManager } from './textures.js?v=55';
 import {
   ANCHORS,
   WATER_R,
@@ -11,22 +11,22 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=53';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=53';
-import { preloadBlenderAssets } from './modelLoader.js?v=53';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=53';
-import { buildWorldObjects } from './worldObjects.js?v=53';
-import { buildSkyCapsuleTrain } from './train.js?v=53';
-import { buildWorldCats } from './worldCats.js?v=53';
-import { buildBrushlandGrass } from './grass.js?v=53';
-import { buildSkyCatEvent } from './skyCat.js?v=53';
-import { buildWhirlwindEvent } from './whirlwind.js?v=53';
-import { buildFlightGadgetSystem } from './flightGadgets.js?v=53';
-import { buildWeatherSystem } from './weather.js?v=53';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=53';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=53';
-import { DailyDialogueManager } from './dialogues.js?v=53';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=53';
+} from './planet.js?v=55';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=55';
+import { preloadBlenderAssets } from './modelLoader.js?v=55';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=55';
+import { buildWorldObjects } from './worldObjects.js?v=55';
+import { buildSkyCapsuleTrain } from './train.js?v=55';
+import { buildWorldCats } from './worldCats.js?v=55';
+import { buildBrushlandGrass } from './grass.js?v=55';
+import { buildSkyCatEvent } from './skyCat.js?v=55';
+import { buildWhirlwindEvent } from './whirlwind.js?v=55';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=55';
+import { buildWeatherSystem } from './weather.js?v=55';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=55';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=55';
+import { DailyDialogueManager } from './dialogues.js?v=55';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=55';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -73,7 +73,7 @@ const isCoarseMobile =
   window.innerWidth < 960;
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isCoarseMobile, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarseMobile ? 1.25 : 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarseMobile ? 1.35 : 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -90,7 +90,7 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff7e0, 1.7);
 sunLight.position.set(52, 84, 42);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(isCoarseMobile ? 512 : 1024, isCoarseMobile ? 512 : 1024);
+sunLight.shadow.mapSize.set(isCoarseMobile ? 512 : 2048, isCoarseMobile ? 512 : 2048);
 sunLight.shadow.camera.near = 18;
 sunLight.shadow.camera.far = 200;
 const dShadow = 48;
@@ -98,8 +98,8 @@ sunLight.shadow.camera.left = -dShadow;
 sunLight.shadow.camera.right = dShadow;
 sunLight.shadow.camera.top = dShadow;
 sunLight.shadow.camera.bottom = -dShadow;
-sunLight.shadow.bias = -0.0005;
-sunLight.shadow.normalBias = 0.14;
+sunLight.shadow.bias = -0.0004;
+sunLight.shadow.normalBias = 0.08;
 scene.add(sunLight);
 
 const rimLight = new THREE.DirectionalLight(0x9fc4f5, 0.36);

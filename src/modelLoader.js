@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { GLTFLoader } from '../vendor/GLTFLoader.js?v=53';
+import { GLTFLoader } from '../vendor/GLTFLoader.js?v=55';
 
 /**
  * Unified Blender 5.3.1 GLB Asset Bank & 三渲二 (3D-to-2D) Storybook Material Remapper.
@@ -9,11 +9,11 @@ import { GLTFLoader } from '../vendor/GLTFLoader.js?v=53';
  */
 
 const PACK_URLS = {
-  flora: './assets/models/ghibli_flora.glb?v=53',
-  characters: './assets/models/ghibli_characters.glb?v=53',
-  architecture: './assets/models/ghibli_architecture.glb?v=53',
-  trainClouds: './assets/models/ghibli_train_clouds.glb?v=53',
-  fashion: './assets/models/ghibli_fashion.glb?v=53',
+  flora: './assets/models/ghibli_flora.glb?v=55',
+  characters: './assets/models/ghibli_characters.glb?v=55',
+  architecture: './assets/models/ghibli_architecture.glb?v=55',
+  trainClouds: './assets/models/ghibli_train_clouds.glb?v=55',
+  fashion: './assets/models/ghibli_fashion.glb?v=55',
 };
 
 const loadedPacks = {};
@@ -192,10 +192,23 @@ export function instantiateBlenderAsset(packName, nodeName, styleManager, opts =
     const isNavyHaori = matName.startsWith('Haori_Navy');
     const isEmissive = matName.startsWith('Emissive_');
     const isMetal = matName.startsWith('Metal_');
+    const isWood = matName.startsWith('Wood_') || matName.startsWith('Bamboo_');
+    const isBark = matName.startsWith('Bark_') || matName.startsWith('Trunk_');
+    const isRoof = matName.startsWith('Roof_');
+    const isStone = matName.startsWith('Stone_') || matName.startsWith('Rock_');
+    const isPlaster = matName.startsWith('Plaster_');
+    const isFabric =
+      matName.startsWith('Fabric_') ||
+      matName.startsWith('Cloth_') ||
+      matName.startsWith('Ribbon_') ||
+      matName.startsWith('Book_');
+    const isCeramic = matName.startsWith('Ceramic_');
+    const isPaint = matName.startsWith('Paint_') || matName.startsWith('Capsule_');
     const isCloud = matName.startsWith('Cloud_');
     const isMeat = matName.startsWith('Meat_');
+    const isEye = matName.startsWith('Eye_');
     const isFlatNoGrain =
-      matName.startsWith('Eye_') ||
+      isEye ||
       matName.startsWith('Nose_') ||
       matName.startsWith('Blush_') ||
       matName.startsWith('Flower_') ||
@@ -204,25 +217,48 @@ export function instantiateBlenderAsset(packName, nodeName, styleManager, opts =
       isCloud ||
       isMeat;
 
+    // Pick dedicated hand-painted gouache texture by architectural / craft material family
+    let chosenMap = null;
+    if (isStarryCape) chosenMap = styleManager.starryCapeMap;
+    else if (isNavyHaori) chosenMap = styleManager.navyHaoriMap;
+    else if (isFur) chosenMap = styleManager.piggyFurMap;
+    else if (isFoliage) chosenMap = styleManager.foliageMap;
+    else if (isBark) chosenMap = styleManager.treeBarkMap;
+    else if (isWood) chosenMap = styleManager.woodPlankMap;
+    else if (isRoof) chosenMap = styleManager.roofShingleMap;
+    else if (isStone) chosenMap = styleManager.stoneMasonryMap;
+    else if (isPlaster) chosenMap = styleManager.plasterStuccoMap;
+    else if (isFabric) chosenMap = styleManager.wovenFabricMap;
+    else if (isMetal) chosenMap = styleManager.brushedMetalMap;
+    else if (isCeramic) chosenMap = styleManager.ceramicGlazeMap;
+
+    // Auto-enable soft baked painterly AO whenever Blender exported COLOR_0 vertex colors!
+    const hasVertexColors = Boolean(mesh.geometry && mesh.geometry.attributes && mesh.geometry.attributes.color);
+
+    // Stylized Studio Ghibli specular glint for metals, glazed ceramics, glossy train paint & bright eyes
+    const specStrength = isMetal
+      ? 0.34
+      : isCeramic
+        ? 0.24
+        : isEye
+          ? 0.28
+          : isPaint
+            ? 0.14
+            : 0.0;
+
     const matOpts = {
       color: isStarryCape || isNavyHaori ? 0xffffff : finalHex,
-      useGrain: !isFlatNoGrain && !isMetal,
-      customMap: isStarryCape
-        ? styleManager.starryCapeMap
-        : isNavyHaori
-          ? styleManager.navyHaoriMap
-          : isFur
-            ? styleManager.piggyFurMap
-            : isFoliage
-              ? styleManager.foliageMap
-              : null,
+      vertexColors: hasVertexColors && !isEmissive && !isEye,
+      useGrain: !isFlatNoGrain && !chosenMap,
+      customMap: chosenMap,
       side: isStarryCape || isNavyHaori || matName.includes('Double') ? THREE.DoubleSide : THREE.FrontSide,
-      roughness: isMetal ? 0.32 : isCloud ? 0.96 : isMeat ? 0.56 : 0.86,
-      metalness: isMetal ? 0.48 : 0.03,
-      rimStrength: isCloud ? 0.14 : isFoliage ? 0.25 : isFur ? 0.28 : 0.20,
-      rimColor: isFoliage ? 0xfff7dc : 0xfff5e4,
+      roughness: isMetal ? 0.28 : isCeramic ? 0.34 : isPaint ? 0.42 : isCloud ? 0.96 : isMeat ? 0.56 : 0.86,
+      metalness: isMetal ? 0.54 : isCeramic ? 0.06 : 0.03,
+      rimStrength: isCloud ? 0.18 : isFoliage ? 0.27 : isFur ? 0.30 : isMetal ? 0.26 : 0.21,
+      rimColor: isFoliage ? 0xfff8dc : isMetal ? 0xfff3c8 : 0xfff5e4,
+      specStrength,
       transparent: isCloud,
-      opacity: isCloud ? (matName.includes('Cirrus') ? 0.66 : 0.92) : 1.0,
+      opacity: isCloud ? (matName.includes('Cirrus') ? 0.68 : 0.93) : 1.0,
       emissive: isEmissive ? finalHex : isMeat ? 0x451208 : isMetal && finalHex > 0xc09000 ? 0x5c3c00 : 0x000000,
       emissiveIntensity: isEmissive ? 0.55 : isMeat ? 0.05 : isMetal ? 0.16 : 0,
       unique: isEmissive || isMeat || matName.startsWith('Cloth_'),
