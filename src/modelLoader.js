@@ -1,0 +1,241 @@
+import * as THREE from '../vendor/three.module.min.js';
+import { GLTFLoader } from '../vendor/GLTFLoader.js?v=45';
+
+/**
+ * Unified Blender 5.3.1 GLB Asset Bank & 三渲二 (3D-to-2D) Storybook Material Remapper.
+ * Preloads all Blender-sculpted .glb packs in parallel from local `assets/models/`
+ * and automatically converts Blender Principled BSDF materials into our unified
+ * Brushland × Ghibli × Little Prince hand-painted toon/watercolor StyleManager materials!
+ */
+
+const PACK_URLS = {
+  flora: './assets/models/ghibli_flora.glb?v=45',
+  characters: './assets/models/ghibli_characters.glb?v=45',
+  architecture: './assets/models/ghibli_architecture.glb?v=45',
+  trainClouds: './assets/models/ghibli_train_clouds.glb?v=45',
+  fashion: './assets/models/ghibli_fashion.glb?v=45',
+};
+
+const loadedPacks = {};
+const partLookup = {}; // packName -> Map<nodeName, THREE.Object3D>
+
+export async function preloadBlenderAssets() {
+  const loader = new GLTFLoader();
+  const entries = Object.entries(PACK_URLS);
+
+  await Promise.all(
+    entries.map(
+      ([packName, url]) =>
+        new Promise((resolve) => {
+          loader.load(
+            url,
+            (gltf) => {
+              loadedPacks[packName] = gltf.scene;
+              const map = new Map();
+              gltf.scene.traverse((obj) => {
+                if (obj.name) {
+                  map.set(obj.name, obj);
+                }
+              });
+              partLookup[packName] = map;
+              resolve(true);
+            },
+            undefined,
+            (err) => {
+              console.error(`[BlenderAssetBank] Failed loading ${packName} (${url}):`, err);
+              partLookup[packName] = new Map();
+              resolve(false);
+            }
+          );
+        })
+    )
+  );
+  return loadedPacks;
+}
+
+/**
+ * Clones a named Blender-sculpted node or hierarchy and applies unified 三渲二 StyleManager materials.
+ * Material naming conventions authored in Blender scripts:
+ *  - `Foliage_*`   -> uses watercolor `styleManager.foliageMap` + warm rim
+ *  - `Fur_*`       -> uses plush `styleManager.piggyFurMap`
+ *  - `Cape_Starry` -> uses hand-painted `styleManager.starryCapeMap` (DoubleSide)
+ *  - `Haori_Navy`  -> uses hand-painted `styleManager.navyHaoriMap` (DoubleSide)
+ *  - `Willow_Curtain` -> uses `styleManager.willowFrondMap` (alphaTest, DoubleSide)
+ *  - `Pine_Fan` / `SnowPine_Fan` -> uses `styleManager.pineBoughMap` / `snowPineBoughMap` (alphaTest, DoubleSide)
+ *  - `Emissive_*`  -> warm emissive windows/lanterns; auto-registered in `glowMgr` if provided!
+ *  - `Glass_*`     -> crystal translucent glass (bell jar, train windshields)
+ *  - `Metal_*`     -> subtle glossy brass/steel (greatsword, astrolabe, telescope)
+ *  - `Cloud_*`     -> soft translucent shadowless matte Ghibli cloud material
+ */
+export function instantiateBlenderAsset(packName, nodeName, styleManager, opts = {}) {
+  const map = partLookup[packName];
+  if (!map) return null;
+  const template = map.get(nodeName);
+  if (!template) {
+    console.warn(`[BlenderAssetBank] Missing node "${nodeName}" in pack "${packName}"`);
+    return null;
+  }
+
+  const clone = template.clone(true);
+  // Reset top-level exported world offset (models are laid out cleanly in Blender grid for inspection!)
+  clone.position.set(0, 0, 0);
+  clone.rotation.set(0, 0, 0);
+  clone.scale.set(1, 1, 1);
+
+  const {
+    keepOutline = false,
+    outlineColor = 0x5c4a45,
+    outlineThickness = 0.022,
+    glowMgr = null,
+    colorOverrides = null, // Map<matNamePrefix, hexColor>
+    castShadow = true,
+    receiveShadow = true,
+    scale = 1.0,
+  } = opts;
+
+  if (scale !== 1.0) clone.scale.setScalar(scale);
+
+  const meshesToProcess = [];
+  clone.traverse((child) => {
+    if (child.isMesh) meshesToProcess.push(child);
+  });
+
+  for (const mesh of meshesToProcess) {
+    const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const matName = (srcMat && srcMat.name) || '';
+    const baseHex = srcMat && srcMat.color ? srcMat.color.getHex() : 0xffffff;
+    let finalHex = baseHex;
+
+    if (colorOverrides) {
+      for (const [prefix, hex] of Object.entries(colorOverrides)) {
+        if (matName.startsWith(prefix)) {
+          finalHex = hex;
+          break;
+        }
+      }
+    }
+
+    // Special translucent crystal glass
+    if (matName.startsWith('Glass_')) {
+      mesh.material = new THREE.MeshPhysicalMaterial({
+        color: finalHex,
+        transparent: true,
+        opacity: matName.includes('Train') ? 0.20 : 0.27,
+        roughness: 0.08,
+        metalness: 0.04,
+        transmission: 0.32,
+        depthWrite: false,
+      });
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      continue;
+    }
+
+    // Special hand-painted alpha-cutout willow & pine foliage textures
+    if (matName.startsWith('Willow_Curtain')) {
+      mesh.material = new THREE.MeshToonMaterial({
+        map: styleManager.willowFrondMap,
+        gradientMap: styleManager.gradientMap,
+        alphaTest: 0.28,
+        side: THREE.DoubleSide,
+        color: 0xf4ffea,
+      });
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      continue;
+    }
+    if (matName.startsWith('Pine_Fan') || matName.startsWith('SnowPine_Fan')) {
+      const isSnow = matName.startsWith('SnowPine_Fan');
+      mesh.material = new THREE.MeshToonMaterial({
+        map: isSnow ? styleManager.snowPineBoughMap : styleManager.pineBoughMap,
+        gradientMap: styleManager.gradientMap,
+        alphaTest: 0.34,
+        side: THREE.DoubleSide,
+        color: isSnow ? 0xf2faff : 0xf0ffec,
+      });
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = receiveShadow;
+      continue;
+    }
+
+    // Determine StyleManager options cleanly from Blender material naming
+    const isFoliage = matName.startsWith('Foliage_');
+    const isFur = matName.startsWith('Fur_');
+    const isStarryCape = matName.startsWith('Cape_Starry');
+    const isNavyHaori = matName.startsWith('Haori_Navy');
+    const isEmissive = matName.startsWith('Emissive_');
+    const isMetal = matName.startsWith('Metal_');
+    const isCloud = matName.startsWith('Cloud_');
+    const isMeat = matName.startsWith('Meat_');
+    const isFlatNoGrain =
+      matName.startsWith('Eye_') ||
+      matName.startsWith('Nose_') ||
+      matName.startsWith('Blush_') ||
+      matName.startsWith('Flower_') ||
+      matName.startsWith('Accent_') ||
+      isEmissive ||
+      isCloud ||
+      isMeat;
+
+    const matOpts = {
+      color: isStarryCape || isNavyHaori ? 0xffffff : finalHex,
+      useGrain: !isFlatNoGrain && !isMetal,
+      customMap: isStarryCape
+        ? styleManager.starryCapeMap
+        : isNavyHaori
+          ? styleManager.navyHaoriMap
+          : isFur
+            ? styleManager.piggyFurMap
+            : isFoliage
+              ? styleManager.foliageMap
+              : null,
+      side: isStarryCape || isNavyHaori || matName.includes('Double') ? THREE.DoubleSide : THREE.FrontSide,
+      roughness: isMetal ? 0.32 : isCloud ? 0.96 : isMeat ? 0.56 : 0.86,
+      metalness: isMetal ? 0.48 : 0.03,
+      rimStrength: isCloud ? 0.14 : isFoliage ? 0.25 : isFur ? 0.28 : 0.20,
+      rimColor: isFoliage ? 0xfff7dc : 0xfff5e4,
+      transparent: isCloud,
+      opacity: isCloud ? (matName.includes('Cirrus') ? 0.66 : 0.92) : 1.0,
+      emissive: isEmissive ? finalHex : isMeat ? 0x451208 : isMetal && finalHex > 0xc09000 ? 0x5c3c00 : 0x000000,
+      emissiveIntensity: isEmissive ? 0.55 : isMeat ? 0.05 : isMetal ? 0.16 : 0,
+      unique: isEmissive || isMeat || matName.startsWith('Cloth_'),
+    };
+
+    const { toonMat, stdMat } = styleManager.createMaterial(matOpts);
+    mesh.userData.__matName = matName;
+    mesh.userData.__origColorHex = matOpts.color;
+    mesh.castShadow = isCloud ? false : castShadow;
+    mesh.receiveShadow = isCloud ? false : receiveShadow;
+
+    let outlineMesh = null;
+    const allowOutline =
+      keepOutline &&
+      !isStarryCape &&
+      !isNavyHaori &&
+      !matName.startsWith('Eye_') &&
+      !matName.startsWith('Blush_') &&
+      !matName.startsWith('Nose_') &&
+      !matName.startsWith('Accent_') &&
+      !isEmissive;
+
+    if (allowOutline) {
+      const outlineMat = new THREE.MeshBasicMaterial({
+        color: outlineColor,
+        side: THREE.BackSide,
+      });
+      outlineMesh = new THREE.Mesh(mesh.geometry, outlineMat);
+      outlineMesh.scale.setScalar(1 + outlineThickness);
+      outlineMesh.castShadow = false;
+      outlineMesh.receiveShadow = false;
+      mesh.add(outlineMesh);
+    }
+
+    styleManager.registerMesh(mesh, toonMat, stdMat, outlineMesh);
+
+    if (isEmissive && glowMgr) {
+      glowMgr.addEmissive(mesh, 0.32, 2.1);
+    }
+  }
+
+  return clone;
+}

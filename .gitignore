@@ -1,0 +1,14 @@
+# Exclude heavy Blender source files & temporary build folders from GitHub Pages
+assets/blend/
+assets/models/piggy_6_source.glb
+assets/fonts/
+blender_scripts/
+dist/
+.cloudflare/
+deploy_build.py
+publish_online.cmd
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>猪猪国</title>
+  <link rel="preconnect" href="https://fonts.loli.net" />
+  <link rel="preconnect" href="https://gstatic.loli.net" crossorigin />
+  <link
+    href="https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Noto+Serif+SC:wght@400;500;600;700&family=ZCOOL+XiaoWei&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./style.css?v=45" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="paper-overlay" aria-hidden="true"></div>
+
+  <!-- Live HUD -->
+  <div id="hud">
+    <div class="hud-top-left">
+      <div class="brand-row">
+        <div class="planet-emblem">🐷</div>
+        <div class="brand-title-zh">猪猪国</div>
+      </div>
+      <div class="minimap-wrap" title="猪猪国高精度等高线小地图（上北下南左西右东）">
+        <canvas id="minimap-canvas" width="308" height="308"></canvas>
+      </div>
+      <div id="debug-coords" class="debug-coords" title="实时星球横纵调试坐标（经度 X / 纬度 Y / 海拔 H）">
+        <span class="coord-k">X</span><span id="coord-x">+0.0</span>
+        <span class="coord-sep">·</span>
+        <span class="coord-k">Y</span><span id="coord-y">+85.0</span>
+        <span class="coord-sep">·</span>
+        <span class="coord-k">H</span><span id="coord-h">33.6</span>
+      </div>
+    </div>
+
+    <!-- Zelda: Breath of the Wild Style Editorial Landmark Discovery Banner (Fade-In / Fade-Out) -->
+    <div id="zelda-banner" aria-live="polite" aria-hidden="true">
+      <div id="zb-title-zh" class="zb-title-zh">晨光落脚的草坡</div>
+      <div class="zb-rule">
+        <span class="zb-line"></span>
+        <span class="zb-gem">✦</span>
+        <span class="zb-line"></span>
+      </div>
+      <div id="zb-sub-en" class="zb-sub-en">Where the Morning Begins</div>
+    </div>
+
+    <div class="hud-top-center">
+      <div class="wonder-pill">
+        <span class="wonder-star">✦</span>
+        <span id="wonder-count">0 / 7</span>
+        <span>猪猪国小小奇迹</span>
+      </div>
+      <div id="wonder-toast">
+        <div id="toast-title"></div>
+        <div id="toast-body"></div>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="top-dock">
+        <button id="btn-char" class="dock-pill" title="切换角色：按 1 猪猪国王 / 按 2 猪猪将军">
+          <span class="btn-ico">👑</span>
+          <span class="btn-lbl">国王</span>
+          <kbd>1/2</kbd>
+        </button>
+        <button id="btn-fashion" class="dock-pill dock-pill-fashion" title="蛋仔风时装衣橱 · 3D 实时换装 (F)">
+          <span class="btn-ico">👗</span>
+          <span class="btn-lbl">时装</span>
+          <kbd>F</kbd>
+        </button>
+        <button id="btn-guide" class="dock-pill" title="猪猪国奇迹导览">
+          <span class="btn-ico">📖</span>
+          <span class="btn-lbl">导览</span>
+        </button>
+        <button id="btn-toolbox" class="dock-pill dock-pill-more" title="展开 / 收起功能百宝箱">
+          <span class="btn-ico">✨</span>
+          <span class="btn-lbl">百宝箱</span>
+          <span class="dock-chevron">▾</span>
+        </button>
+      </div>
+
+      <!-- Spring-Cascade Animated Toolbox Drawer (replaces cluttered 12-icon row!) -->
+      <div id="toolbox-drawer" class="toolbox-drawer" aria-hidden="true">
+        <div class="tb-header">✨ 星球百宝箱 · 快捷功能</div>
+        <div class="tb-grid">
+          <button id="btn-mode" class="tb-tile" style="--i:0" title="切换行动模式：自由操控 / 放置漫游 (P)">
+            <span class="btn-ico">🎮</span><span class="btn-lbl">自由操控</span><span class="tb-key">P</span>
+          </button>
+          <button id="btn-style" class="tb-tile" style="--i:1" title="切换画风：手绘绘本 / 微缩 3D (V)">
+            <span class="btn-ico">🎨</span><span class="btn-lbl">绘本画风</span><span class="tb-key">V</span>
+          </button>
+          <button id="btn-time" class="tb-tile" style="--i:2" title="切换昼夜时段 (T)">
+            <span class="btn-ico">☀️</span><span class="btn-lbl">昼夜时段</span><span class="tb-key">T</span>
+          </button>
+          <button id="btn-weather" class="tb-tile" style="--i:3" title="切换天气：晴天 / 细雨 ASMR (U)">
+            <span class="btn-ico">🌤️</span><span class="btn-lbl">晴朗微风</span><span class="tb-key">U</span>
+          </button>
+          <button id="btn-umbrella" class="tb-tile" style="--i:4" title="雨雪自动打伞 / 手动开关伞（古风油纸伞自动取出）(G)">
+            <span class="btn-ico">☂️</span><span class="btn-lbl">自动打伞</span><span class="tb-key">G</span>
+          </button>
+          <button id="btn-sfx" class="tb-tile active" style="--i:5" title="开启 / 关闭 4 材质脚步与互动音效">
+            <span class="btn-ico">👣</span><span class="btn-lbl">脚步音效</span><span class="tb-key">♪</span>
+          </button>
+          <button id="btn-overview" class="tb-tile" style="--i:6" title="星球全景视角 (M)">
+            <span class="btn-ico">🌍</span><span class="btn-lbl">星球全景</span><span class="tb-key">M</span>
+          </button>
+          <button id="btn-train" class="tb-tile" style="--i:7" title="乘坐 / 下车：釜山天空胶囊小火车 (B)">
+            <span class="btn-ico">🚂</span><span class="btn-lbl">天空火车</span><span class="tb-key">B</span>
+          </button>
+          <button id="btn-cat" class="tb-tile" style="--i:8" title="召唤「天上掉猫猫」好运流星 (K)">
+            <span class="btn-ico">🐱</span><span class="btn-lbl">天上掉猫</span><span class="tb-key">K</span>
+          </button>
+          <button id="btn-audio" class="tb-tile" style="--i:9" title="ASMR 助眠轻音乐与脚步音效混音台">
+            <span class="btn-ico">🎧</span><span class="btn-lbl">音效电台</span><span class="tb-key">♫</span>
+          </button>
+          <button id="btn-zen" class="tb-tile" style="--i:10" title="沉浸挂机观赏模式 (Z)">
+            <span class="btn-ico">🍵</span><span class="btn-lbl">沉浸挂机</span><span class="tb-key">Z</span>
+          </button>
+          <button id="btn-view" class="tb-tile" style="--i:11" title="切换第一人称 / 第三人称视角 (Q)">
+            <span class="btn-ico">👁️</span><span class="btn-lbl">第三人称</span><span class="tb-key">Q</span>
+          </button>
+        </div>
+        <div class="tb-route-box">
+          <div class="tb-route-title">☂️ 可爱雨伞图案（雨雪 / 旋风自动撑开）</div>
+          <div id="tb-umb-pills" class="tb-umb-pills">
+            <button type="button" class="tb-route-pill active" data-umb="auto">🎀 专属</button>
+            <button type="button" class="tb-route-pill" data-umb="piggy">🐷 猪猪</button>
+            <button type="button" class="tb-route-pill" data-umb="cat">🐱 猫猫</button>
+            <button type="button" class="tb-route-pill" data-umb="ghibli">🌿 薄荷</button>
+            <button type="button" class="tb-route-pill" data-umb="guofeng">🏮 油纸</button>
+          </div>
+        </div>
+        <div class="tb-route-box">
+          <div class="tb-route-title">🗺️ 放置漫游计划路线（自动打卡互动）</div>
+          <div id="tb-route-pills" class="tb-route-pills">
+            <button type="button" class="tb-route-pill active" data-route="0">🌸 田园线</button>
+            <button type="button" class="tb-route-pill" data-route="1">🚂 电车线</button>
+            <button type="button" class="tb-route-pill" data-route="2">🏔️ 雪峰线</button>
+          </div>
+          <button id="btn-whirlwind" type="button" class="tb-wonder-btn" title="召唤治愈系「暴风雨小龙卷风」撑伞飘浮奇遇 (L)">
+            🌪️ 召唤「龙卷风撑伞飘浮」奇遇 <kbd>L</kbd>
+          </button>
+        </div>
+      </div>
+
+      <!-- ASMR Sleep & Idle Audio Mixer Panel -->
+      <div id="audio-panel" class="side-panel">
+        <div class="guide-header">🎧 ASMR 助眠电台 · 脚步音效</div>
+        <div id="audio-preset-list" class="preset-grid"></div>
+        <div class="mixer-rows">
+          <label class="mixer-row">
+            <span>🎹 助眠轻音乐</span>
+            <input id="vol-music" type="range" min="0" max="100" value="72" />
+          </label>
+          <label class="mixer-row">
+            <span>💧 溪流 / 雨声 ASMR</span>
+            <input id="vol-water" type="range" min="0" max="100" value="55" />
+          </label>
+          <label class="mixer-row">
+            <span>🍃 山谷微风白噪</span>
+            <input id="vol-wind" type="range" min="0" max="100" value="28" />
+          </label>
+          <label class="mixer-row">
+            <span>👣 脚步与互动音效</span>
+            <input id="vol-sfx" type="range" min="0" max="100" value="85" />
+          </label>
+        </div>
+        <div class="sfx-test-row">
+          <span class="sfx-test-lbl">试听材质脚步：</span>
+          <button type="button" class="sfx-test-btn" data-surface="grass">🌿草地</button>
+          <button type="button" class="sfx-test-btn" data-surface="dirt">🪨泥土</button>
+          <button type="button" class="sfx-test-btn" data-surface="wood">🪵木板</button>
+          <button type="button" class="sfx-test-btn" data-surface="snow">❄️雪地</button>
+        </div>
+        <button id="btn-mute-all" class="mute-btn">🔊 声音已开启（点击静音）</button>
+      </div>
+
+      <!-- Wonders Quick Guide -->
+      <div id="guide-panel" class="side-panel">
+        <div class="guide-header">下一站，去哪里？（点击直达）</div>
+        <div id="guide-list"></div>
+      </div>
+    </div>
+
+    <div id="biome-card" class="hud-bottom-left" role="button" tabindex="0" title="点击打开猪猪国全部地图，自由传送前往">
+      <div class="biome-meta">
+        <span id="biome-num">01</span>
+        <span>·</span>
+        <span id="biome-en">WHERE THE MORNING BEGINS</span>
+        <span class="biome-map-hint">🗺️ 地图</span>
+      </div>
+      <div id="biome-zh">晨光落脚的草坡</div>
+      <div id="biome-caption">王冠与书卷在此相遇，微风正轻轻翻动猪猪国的扉页。</div>
+    </div>
+
+    <div class="hud-bottom-center">
+      <div id="interact-prompt">
+        <span class="key-cap">E</span>
+        <span id="interact-text">探索小小奇迹</span>
+      </div>
+
+      <!-- Consolidated Collapsible Controls & Apex Movement Guide (replaces cluttered 2-line bar!) -->
+      <div id="help-drawer" class="help-drawer" aria-hidden="true">
+        <div class="help-header">
+          <span>⌨️ 操作指南 · Apex 手感与快捷键</span>
+          <button id="btn-close-help" class="help-close" type="button" title="收起 (H)">✕</button>
+        </div>
+        <div class="help-group">
+          <div class="help-group-title">🏃 Apex 手感移动与跳跃</div>
+          <div class="help-grid">
+            <div class="help-row"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><em>移动 / 空中变向</em></div>
+            <div class="help-row"><span><kbd>Shift</kbd></span><em>冲刺加速跑</em></div>
+            <div class="help-row"><span><kbd>Space</kbd></span><em>跳跃 / 蹬墙跳</em></div>
+            <div class="help-row"><span><kbd>Q</kbd></span><em>第一 / 第三人称</em></div>
+          </div>
+        </div>
+        <div class="help-group">
+          <div class="help-group-title">👁️ 角色与镜头</div>
+          <div class="help-grid">
+            <div class="help-row"><span><kbd>1</kbd> / <kbd>2</kbd></span><em>切猪猪国王 / 将军</em></div>
+            <div class="help-row"><span><kbd>F</kbd></span><em>3D 时装衣橱</em></div>
+            <div class="help-row"><span><kbd>M</kbd> / <kbd>R</kbd></span><em>星球全景 / 重置镜头</em></div>
+            <div class="help-row"><span><kbd>V</kbd></span><em>绘本 / 3D 画风</em></div>
+          </div>
+        </div>
+        <div class="help-group">
+          <div class="help-group-title">✨ 星球互动与氛围</div>
+          <div class="help-grid">
+            <div class="help-row"><span><kbd>E</kbd></span><em>景点互动 / 检票上车</em></div>
+            <div class="help-row"><span><kbd>B</kbd> / <kbd>G</kbd></span><em>小火车 / 手动打伞</em></div>
+            <div class="help-row"><span><kbd>U</kbd> / <kbd>T</kbd></span><em>晴雨天气 / 昼夜时段</em></div>
+            <div class="help-row"><span><kbd>K</kbd> / <kbd>L</kbd></span><em>掉猫猫 / 旋风奇遇</em></div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-help" class="help-pill" type="button" title="展开 / 收起全部操作与 Apex 键位帮助 (H)">
+        <span class="btn-ico">⌨️</span>
+        <span class="btn-lbl">操作帮助</span>
+        <kbd>H</kbd>
+      </button>
+    </div>
+    <div id="fps-crosshair" aria-hidden="true"></div>
+  </div>
+
+  <!-- 3D-Projected Overhead Speech Bubbles (floating directly above each character's head!) -->
+  <div id="speech-layer" aria-live="polite">
+    <div id="bubble-queen" class="overhead-bubble">
+      <div class="ob-speaker">👑 猪猪国王</div>
+      <div class="ob-text"></div>
+    </div>
+    <div id="bubble-general" class="overhead-bubble">
+      <div class="ob-speaker">⚔️ 猪猪将军</div>
+      <div class="ob-text"></div>
+    </div>
+    <div id="bubble-mouse" class="overhead-bubble">
+      <div class="ob-speaker">🐭 鼠鼠大厨</div>
+      <div class="ob-text"></div>
+    </div>
+    <div id="bubble-ticket" class="overhead-bubble">
+      <div class="ob-speaker">🎫 售票员猪猪</div>
+      <div class="ob-text"></div>
+    </div>
+    <div id="bubble-cat" class="overhead-bubble">
+      <div class="ob-speaker">🐱 小猫</div>
+      <div class="ob-text"></div>
+    </div>
+    <div id="bubble-naiwa" class="overhead-bubble">
+      <div class="ob-speaker">🌟 奶娃</div>
+      <div class="ob-text"></div>
+    </div>
+  </div>
+
+  <!-- Interactive World Map Fast-Travel Drawer (opens when clicking bottom-left Biome Map Card!) -->
+  <div id="world-map-modal" aria-hidden="true">
+    <div class="map-modal-card">
+      <div class="map-modal-header">
+        <div>
+          <div class="map-modal-kicker">PIGGY KINGDOM WORLD ATLAS</div>
+          <div class="map-modal-title">🗺️ 猪猪国全境地图 · 选择目的地</div>
+        </div>
+        <button id="btn-close-map" class="map-close-btn" title="关闭地图">✕</button>
+      </div>
+      <div id="map-dest-grid" class="map-dest-grid"></div>
+    </div>
+  </div>
+
+  <!-- Eggy-Party Style 3D Live Fashion Wardrobe Drawer (leaves left half open for 360° live piggy turntable!) -->
+  <aside id="wardrobe-panel" aria-hidden="true">
+    <div class="wd-header">
+      <div>
+        <div class="wd-kicker">EGGY × GHIBLI WARDROBE STUDIO</div>
+        <div class="wd-title">👗 猪猪国 · 蛋仔风时装衣橱</div>
+      </div>
+      <button id="btn-close-wardrobe" class="map-close-btn" title="关闭衣橱 (F / Esc)">✕</button>
+    </div>
+
+    <div class="wd-char-bar">
+      <button id="wd-char-queen" class="wd-char-pill active" type="button">
+        <kbd>1</kbd> 👑 猪猪国王
+      </button>
+      <button id="wd-char-general" class="wd-char-pill" type="button">
+        <kbd>2</kbd> ⚔️ 猪猪将军
+      </button>
+    </div>
+
+    <div id="wd-tabs" class="wd-tabs">
+      <button class="wd-tab active" data-tab="sets" type="button">✨ 套装</button>
+      <button class="wd-tab" data-tab="head" type="button">🎩 头饰</button>
+      <button class="wd-tab" data-tab="face" type="button">👓 脸饰</button>
+      <button class="wd-tab" data-tab="outfit" type="button">🧥 衣装</button>
+      <button class="wd-tab" data-tab="back" type="button">🎒 背饰</button>
+      <button class="wd-tab" data-tab="skin" type="button">🎨 肤色</button>
+    </div>
+
+    <div id="wd-grid" class="wd-grid"></div>
+
+    <div class="wd-footer">
+      <div class="wd-spin-hint">🖱️ 拖动左侧画面 360° 旋转试穿</div>
+      <div class="wd-actions">
+        <button id="btn-wd-random" class="wd-act-btn wd-act-rand" type="button">🎲 随机盲盒</button>
+        <button id="btn-wd-reset" class="wd-act-btn" type="button">↺ 恢复原初</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Minimal floating exit pill while in Zen Idle AFK mode -->
+  <button id="zen-exit-pill">🍵 正在放置挂机观赏（自由漫游 + 日常对话 + ASMR） · 按 Z 或点此退出</button>
+
+  <!-- Inviting Storybook Start Overlay -->
+  <div id="welcome-overlay">
+    <div class="welcome-card">
+      <div class="welcome-kicker">A LITTLE PRINCE FAIRYTALE PLANET</div>
+      <h1 class="welcome-title">猪猪国</h1>
+      <p class="welcome-desc">
+        “每个人的心里，都有一颗属于自己的小小星球。”<br />
+        在日升月落、星尘环绕的绘本星球上，伴着玻璃罩里的玫瑰、Kelvin Grove 风车与银带小溪，听轻音乐慢慢漫步吧。
+      </p>
+      <div class="welcome-cast">
+        <div class="cast-box">
+          <div class="cast-name">👑 猪猪国王（女 · 学者）</div>
+          <div class="cast-info">软萌奶白小猪，头戴三尖金球王冠、黑框圆眼镜，身披蓝灰星空厚绒飘逸斗篷。</div>
+        </div>
+        <div class="cast-box">
+          <div class="cast-name">⚔️ 猪猪将军（男 · 护卫）</div>
+          <div class="cast-info">身穿藏青敞怀短褂，背后斜背一把威风巨剑，忠心守护山河。</div>
+        </div>
+      </div>
+      <button id="start-btn">踏入猪猪国</button>
+      <div class="welcome-tip">提示：按 P 或点右上角图标可切换「自由操控 / 放置漫游」，按 Z 进入沉浸挂机观赏</div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js?v=45"></script>
+</body>
+</html>
