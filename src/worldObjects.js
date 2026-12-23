@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=56';
+import { createGlowSpriteTexture } from './textures.js?v=57';
 import {
   ANCHORS,
   WATER_R,
@@ -8,10 +8,10 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=56';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=56';
-import { createMouseChef, createNaiwa } from './characters.js?v=56';
-import { instantiateBlenderAsset } from './modelLoader.js?v=56';
+} from './planet.js?v=57';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=57';
+import { createMouseChef, createNaiwa } from './characters.js?v=57';
+import { instantiateBlenderAsset } from './modelLoader.js?v=57';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -2084,7 +2084,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     }
   });
 
-  // 3 Curated Planned Scenic Tour Routes with Real Landmark Interactions (告别随机乱撞转向!)
+  // 3 Curated Planned Scenic Tour Routes with Real Landmark Interactions (告别贴墙与卡死!)
   const mainBridge = riverBridges[0];
   const mainWestApproach = mainBridge.dir.clone().addScaledVector(mainBridge.acrossDir, -0.17).normalize();
   const mainEastApproach = mainBridge.dir.clone().addScaledVector(mainBridge.acrossDir, 0.17).normalize();
@@ -2092,58 +2092,108 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
   const northWestApproach = northBridge.dir.clone().addScaledVector(northBridge.acrossDir, -0.17).normalize();
   const northEastApproach = northBridge.dir.clone().addScaledVector(northBridge.acrossDir, 0.17).normalize();
 
+  // Automatic Scenic Standoff Sanitizer: ensures EVERY non-bridge roam stop stays generously
+  // away from buildings, walls, trees, landmarks & river/lake edges (>= 2.15m extra buffer)!
+  const isSpaciousDrySpot = (cand, extraBuffer = 2.15) => {
+    const s = sampleTerrain(cand);
+    if (s.isWater || s.riverFactor > 0.04 || s.lakeFactor > 0.08) return false;
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (cand.distanceTo(c.dir) * PLANET_R < c.radius + extraBuffer) return false;
+    }
+    for (let i = 0; i < walkableHouses.length; i++) {
+      const h = walkableHouses[i];
+      const houseR = Math.hypot(h.halfW, h.halfD) + extraBuffer;
+      if (cand.distanceTo(h.dir) * PLANET_R < houseR) return false;
+    }
+    return true;
+  };
+
+  const sanitizeRoamStopDir = (rawDir, extraBuffer = 2.15) => {
+    const base = rawDir.clone().normalize();
+    if (isSpaciousDrySpot(base, extraBuffer)) return base;
+    const ref = Math.abs(base.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const t1 = new THREE.Vector3().crossVectors(base, ref).normalize();
+    const t2 = new THREE.Vector3().crossVectors(base, t1).normalize();
+    for (const ring of [0.045, 0.085, 0.125, 0.165, 0.21]) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const cand = base
+          .clone()
+          .addScaledVector(t1, Math.cos(a) * ring)
+          .addScaledVector(t2, Math.sin(a) * ring)
+          .normalize();
+        if (isSpaciousDrySpot(cand, extraBuffer)) return cand;
+      }
+    }
+    return base;
+  };
+
   const house0 = walkableHouses[0];
   const homeDir = house0 ? house0.dir.clone() : new THREE.Vector3(-0.34, 0.84, -0.42).normalize();
-  const homeFrontDir = house0
-    ? house0.originPos
-        .clone()
-        .add(new THREE.Vector3(0, 0, 3.35).applyQuaternion(house0.invQuat.clone().invert()))
-        .normalize()
-    : homeDir.clone().add(new THREE.Vector3(0.06, 0.02, 0.08)).normalize();
-  const roseLookDir = new THREE.Vector3(0.04, 0.994, 0.07).normalize();
-  const obsLookDir = new THREE.Vector3(-0.04, 0.995, -0.02).normalize();
-  const kitchenLookDir = steamingEvent
-    ? steamingEvent.kitchenDir.clone().add(new THREE.Vector3(-0.04, 0.04, 0.02)).normalize()
-    : mainWestApproach.clone();
-  const piggyStoneLookDir = piggyStoneDir.clone().add(new THREE.Vector3(0.02, 0.05, 0.085)).normalize();
-  const kelvinLookDir = ANCHORS.kelvinGrove.clone().lerp(ANCHORS.royalHills, 0.14).normalize();
-  const trainBoardDir = skyTrain ? skyTrain.boardSpotDir.clone() : kelvinLookDir.clone();
-  const naiwaLookDir = naiwaDir.clone().add(new THREE.Vector3(0.06, 0.04, 0.05)).normalize();
-  const snowLookDir = ANCHORS.snowMountain.clone().lerp(mainEastApproach, 0.18).normalize();
-  const guardLookDir = ANCHORS.guardianPass.clone().lerp(ANCHORS.royalHills, 0.12).normalize();
+  const homeCourtyardDir = sanitizeRoamStopDir(
+    house0
+      ? house0.originPos
+          .clone()
+          .add(new THREE.Vector3(0, 0, 4.9).applyQuaternion(house0.invQuat.clone().invert()))
+          .normalize()
+      : homeDir.clone().add(new THREE.Vector3(0.08, 0.04, 0.12)).normalize(),
+    2.2
+  );
+  const roseLookDir = sanitizeRoamStopDir(new THREE.Vector3(0.05, 0.992, 0.09).normalize(), 2.1);
+  const obsLookDir = sanitizeRoamStopDir(new THREE.Vector3(-0.07, 0.992, 0.04).normalize(), 2.2);
+  const kitchenLookDir = sanitizeRoamStopDir(
+    steamingEvent
+      ? steamingEvent.kitchenDir.clone().add(new THREE.Vector3(-0.11, 0.06, 0.04)).normalize()
+      : mainWestApproach.clone(),
+    2.2
+  );
+  const piggyStoneLookDir = sanitizeRoamStopDir(
+    piggyStoneDir.clone().add(new THREE.Vector3(0.03, 0.06, 0.10)).normalize(),
+    2.2
+  );
+  const kelvinLookDir = sanitizeRoamStopDir(ANCHORS.kelvinGrove.clone().lerp(ANCHORS.royalHills, 0.20).normalize(), 2.3);
+  const trainBoardDir = sanitizeRoamStopDir(
+    skyTrain ? skyTrain.boardSpotDir.clone() : kelvinLookDir.clone(),
+    1.8
+  );
+  const naiwaLookDir = sanitizeRoamStopDir(naiwaDir.clone().add(new THREE.Vector3(0.08, 0.05, 0.06)).normalize(), 2.1);
+  const snowLookDir = sanitizeRoamStopDir(ANCHORS.snowMountain.clone().lerp(mainEastApproach, 0.22).normalize(), 2.3);
+  const guardLookDir = sanitizeRoamStopDir(ANCHORS.guardianPass.clone().lerp(ANCHORS.royalHills, 0.18).normalize(), 2.3);
   const lakeBridge = riverBridges[riverBridges.length - 1];
-  const lakeShoreDir = lakeBridge
-    ? lakeBridge.dir.clone().addScaledVector(lakeBridge.acrossDir, 0.11).normalize()
-    : ANCHORS.starlightLake.clone();
-  const ancientLookDir = ANCHORS.ancientRidge.clone().lerp(ANCHORS.royalHills, 0.12).normalize();
+  const lakeShoreDir = sanitizeRoamStopDir(
+    lakeBridge
+      ? lakeBridge.dir.clone().addScaledVector(lakeBridge.acrossDir, 0.15).normalize()
+      : ANCHORS.starlightLake.clone().lerp(ANCHORS.royalHills, 0.22).normalize(),
+    2.1
+  );
+  const ancientLookDir = sanitizeRoamStopDir(ANCHORS.ancientRidge.clone().lerp(ANCHORS.royalHills, 0.18).normalize(), 2.3);
 
   const roamRoutes = [
     {
       id: 'pastoral',
       nameZh: '田园浪漫线',
       icon: '🌸',
-      desc: '书斋星仪 → 玫瑰花 → 猪猪之家进屋喝茶 → 鼠鼠蒸肉 → 河灯木桥 → 猪猪石许愿',
+      desc: '书斋草坡 → 玫瑰花圃 → 猪猪之家前庭喝茶 → 鼠鼠河畔 → 银带木桥 → 猪猪石远眺许愿',
       stops: [
-        { name: '学者天文书斋', dir: obsLookDir, pauseSec: 3.4, action: 'observatory' },
+        { name: '学者天文书斋草坡', dir: obsLookDir, pauseSec: 3.4, action: 'observatory' },
         { name: '小王子的玻璃罩玫瑰', dir: roseLookDir, pauseSec: 3.6, action: 'rose' },
-        { name: '猪猪之家门前', dir: homeFrontDir, pauseSec: 0.6 },
-        { name: '走进猪猪之家喝茶', dir: homeDir, pauseSec: 4.5, action: 'home' },
-        { name: '走出猪猪之家', dir: homeFrontDir, pauseSec: 0.4 },
-        { name: '鼠鼠大厨竹棚', dir: kitchenLookDir, pauseSec: 4.6, action: 'mouseKitchen' },
-        { name: '银带主桥西岸', dir: mainWestApproach, pauseSec: 0.3 },
-        { name: '银带木桥放河灯', dir: mainBridge.dir.clone(), pauseSec: 3.8, action: 'riverLanterns' },
-        { name: '银带主桥东岸', dir: mainEastApproach, pauseSec: 0.3 },
+        { name: '猪猪之家前庭喝茶', dir: homeCourtyardDir, pauseSec: 4.2, action: 'home' },
+        { name: '鼠鼠大厨河畔草坪', dir: kitchenLookDir, pauseSec: 4.2, action: 'mouseKitchen' },
+        { name: '银带主桥西岸', dir: mainWestApproach, pauseSec: 0.3, isBridge: true },
+        { name: '银带木桥放河灯', dir: mainBridge.dir.clone(), pauseSec: 3.8, action: 'riverLanterns', isBridge: true },
+        { name: '银带主桥东岸', dir: mainEastApproach, pauseSec: 0.3, isBridge: true },
         { name: '猪猪石前许团圆愿', dir: piggyStoneLookDir, pauseSec: 4.2, action: 'piggyStone' },
-        { name: '回程 · 银带主桥东岸', dir: mainEastApproach, pauseSec: 0.3 },
-        { name: '回程 · 银带主桥', dir: mainBridge.dir.clone(), pauseSec: 0.3 },
-        { name: '回程 · 银带主桥西岸', dir: mainWestApproach, pauseSec: 0.3 },
+        { name: '回程 · 银带主桥东岸', dir: mainEastApproach, pauseSec: 0.3, isBridge: true },
+        { name: '回程 · 银带主桥', dir: mainBridge.dir.clone(), pauseSec: 0.3, isBridge: true },
+        { name: '回程 · 银带主桥西岸', dir: mainWestApproach, pauseSec: 0.3, isBridge: true },
       ],
     },
     {
       id: 'train',
       nameZh: '风车电车线',
       icon: '🚂',
-      desc: 'Kelvin Grove 唤醒风车 → 露天车站乘小火车环游 → 偶遇奶娃领祝福',
+      desc: 'Kelvin Grove 赏风车 → 露天车站乘小火车环游 → 偶遇奶娃领祝福',
       stops: [
         { name: 'Kelvin Grove 风电丘陵', dir: kelvinLookDir, pauseSec: 4.0, action: 'kelvinWindTurbine' },
         { name: '釜山天空胶囊车站', dir: trainBoardDir, pauseSec: 2.0, action: 'trainRide' },
@@ -2155,19 +2205,17 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       id: 'alpine',
       nameZh: '雪峰星湖线',
       icon: '🏔️',
-      desc: '跨桥登雪峰打伞赏极光 → 守望明灯塔 → 星雾秘湖摇星铃 → 古碑读诗',
+      desc: '跨桥登雪峰打伞赏极光 → 远眺守望明灯塔 → 星雾湖岸摇星铃 → 古碑草坡读诗',
       stops: [
-        { name: '银带主桥西岸', dir: mainWestApproach, pauseSec: 0.3 },
-        { name: '银带主桥', dir: mainBridge.dir.clone(), pauseSec: 0.3 },
-        { name: '银带主桥东岸', dir: mainEastApproach, pauseSec: 0.3 },
+        { name: '银带主桥西岸', dir: mainWestApproach, pauseSec: 0.3, isBridge: true },
+        { name: '银带主桥', dir: mainBridge.dir.clone(), pauseSec: 0.3, isBridge: true },
+        { name: '银带主桥东岸', dir: mainEastApproach, pauseSec: 0.3, isBridge: true },
         { name: '霜冠雪山唤极光', dir: snowLookDir, pauseSec: 4.5, action: 'snowAurora' },
-        { name: '北桥东岸', dir: northEastApproach, pauseSec: 0.3 },
-        { name: '北桥', dir: northBridge.dir.clone(), pauseSec: 0.3 },
-        { name: '北桥西岸', dir: northWestApproach, pauseSec: 0.3 },
-        { name: '将军守望明灯塔', dir: guardLookDir, pauseSec: 4.0, action: 'guardianBeacon' },
-        { name: '星雾秘湖岸边', dir: lakeShoreDir, pauseSec: 0.4 },
-        { name: '湖心星铃亭', dir: ANCHORS.starlightLake.clone(), pauseSec: 4.0, action: 'starlightBell' },
-        { name: '返回湖岸', dir: lakeShoreDir, pauseSec: 0.4 },
+        { name: '北桥东岸', dir: northEastApproach, pauseSec: 0.3, isBridge: true },
+        { name: '北桥', dir: northBridge.dir.clone(), pauseSec: 0.3, isBridge: true },
+        { name: '北桥西岸', dir: northWestApproach, pauseSec: 0.3, isBridge: true },
+        { name: '将军守望明灯塔草坡', dir: guardLookDir, pauseSec: 4.0, action: 'guardianBeacon' },
+        { name: '星雾秘湖岸边听星铃', dir: lakeShoreDir, pauseSec: 4.0, action: 'starlightBell' },
         { name: '古碑学者丘读诗', dir: ancientLookDir, pauseSec: 4.0, action: 'ancientRunes' },
       ],
     },

@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { WATER_R, getTerrainRadius } from './planet.js?v=56';
+import { WATER_R, getTerrainRadius } from './planet.js?v=57';
 
 /**
  * 治愈系奇遇事件：「暴风雨小龙卷风 · 撑伞飘浮慢降落」

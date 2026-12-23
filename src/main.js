@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=56';
+import { StyleManager } from './textures.js?v=57';
 import {
   ANCHORS,
   WATER_R,
@@ -11,22 +11,22 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=56';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=56';
-import { preloadBlenderAssets } from './modelLoader.js?v=56';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=56';
-import { buildWorldObjects } from './worldObjects.js?v=56';
-import { buildSkyCapsuleTrain } from './train.js?v=56';
-import { buildWorldCats } from './worldCats.js?v=56';
-import { buildBrushlandGrass } from './grass.js?v=56';
-import { buildSkyCatEvent } from './skyCat.js?v=56';
-import { buildWhirlwindEvent } from './whirlwind.js?v=56';
-import { buildFlightGadgetSystem } from './flightGadgets.js?v=56';
-import { buildWeatherSystem } from './weather.js?v=56';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=56';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=56';
-import { DailyDialogueManager } from './dialogues.js?v=56';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=56';
+} from './planet.js?v=57';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=57';
+import { preloadBlenderAssets } from './modelLoader.js?v=57';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=57';
+import { buildWorldObjects } from './worldObjects.js?v=57';
+import { buildSkyCapsuleTrain } from './train.js?v=57';
+import { buildWorldCats } from './worldCats.js?v=57';
+import { buildBrushlandGrass } from './grass.js?v=57';
+import { buildSkyCatEvent } from './skyCat.js?v=57';
+import { buildWhirlwindEvent } from './whirlwind.js?v=57';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=57';
+import { buildWeatherSystem } from './weather.js?v=57';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=57';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=57';
+import { DailyDialogueManager } from './dialogues.js?v=57';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=57';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -454,6 +454,57 @@ function getObstacleClearance(dir, otherCharDir = null) {
  * Blocks stepping into river, solid house walls, trees, windmills & landmarks,
  * while smoothly sliding along curves and self-healing if ever overlapping!
  */
+/**
+ * Proactive Potential-Field Obstacle Avoidance for Auto-Roam:
+ * Gently curves the piggy around buildings, houses, windmills, stones & trees from 2.6m away
+ * BEFORE ever bumping into walls or getting pinched in corners!
+ */
+function computeRoamSafeMoveDir(up, desiredDir, isBridgeStop = false) {
+  if (isBridgeStop || isPointOnBridge(up)) return desiredDir;
+
+  const steer = desiredDir.clone();
+  const avoidBuffer = 2.6;
+
+  // 1. Keep generous curved standoff around every building, landmark, tree, bench & rock
+  for (let i = 0; i < world.colliders.length; i++) {
+    const c = world.colliders[i];
+    const dist = up.distanceTo(c.dir) * WATER_R;
+    const safeR = c.radius + avoidBuffer;
+    if (dist < safeR && dist > 1e-4) {
+      const away = up.clone().sub(c.dir);
+      away.sub(up.clone().multiplyScalar(away.dot(up)));
+      if (away.lengthSq() < 1e-6) continue;
+      away.normalize();
+      const weight = Math.pow((safeR - dist) / avoidBuffer, 1.35) * 1.85;
+      // Add smooth tangential arc bias matching roamState.avoidSign so piggies glide gracefully around!
+      const tang = new THREE.Vector3().crossVectors(up, away).normalize().multiplyScalar(roamState.avoidSign);
+      steer.addScaledVector(away, weight);
+      steer.addScaledVector(tang, weight * 0.72);
+    }
+  }
+
+  // 2. Keep wide courteous clearance around Piggy Home walls during outdoor auto-roam
+  for (let i = 0; i < world.walkableHouses.length; i++) {
+    const h = world.walkableHouses[i];
+    const dist = up.distanceTo(h.dir) * WATER_R;
+    const safeR = Math.hypot(h.halfW, h.halfD) + 2.4;
+    if (dist < safeR && dist > 1e-4) {
+      const away = up.clone().sub(h.dir);
+      away.sub(up.clone().multiplyScalar(away.dot(up)));
+      if (away.lengthSq() < 1e-6) continue;
+      away.normalize();
+      const weight = Math.pow((safeR - dist) / 2.4, 1.3) * 2.2;
+      const tang = new THREE.Vector3().crossVectors(up, away).normalize().multiplyScalar(roamState.avoidSign);
+      steer.addScaledVector(away, weight);
+      steer.addScaledVector(tang, weight * 0.8);
+    }
+  }
+
+  steer.sub(up.clone().multiplyScalar(steer.dot(up)));
+  if (steer.lengthSq() < 1e-6) return desiredDir;
+  return steer.normalize();
+}
+
 function tryAdvanceOnDryLand(charState, moveDir, speed, dt, otherCharDir = null, preferredSteerSign = 1) {
   const up = charState.dir;
   const curInfo = getWalkableRadius(up);
@@ -1809,11 +1860,11 @@ function runRoamStopAction(action, stopName) {
     });
   } else if (action === 'home') {
     audio.playSoftClick();
-    showToast('🏠 漫游打卡 · 猪猪之家', '两只小猪推门走进了温暖的野外木屋，烤着壁炉小歇喝茶。', 4400);
+    showToast('🏠 漫游打卡 · 猪猪之家前庭', '两只小猪在温暖的野外木屋前庭晒着微风小歇喝茶。', 4400);
     playDailyScript({
       lines: [
-        { speaker: '猪猪国王', text: '“回到猪猪之家啦，屋里的木地板踩上去暖暖的，歇一会儿再继续逛吧～”' },
-        { speaker: '猪猪将军', text: '“壁炉还旺着呢！喝完这杯热麦茶，咱们就去河边看鼠鼠大厨做流水蒸肉！”' },
+        { speaker: '猪猪国王', text: '“溜达回猪猪之家门廊前啦，晒着微风喝杯热茶，歇一会儿再继续逛吧～”' },
+        { speaker: '猪猪将军', text: '“我顺便在门口巡逻了一圈，屋檐花环开得真好！喝完热麦茶咱们再去河畔转转！”' },
       ],
     });
   } else if (action === 'trainRide') {
@@ -2914,7 +2965,8 @@ function updateActiveMovement(dt) {
     const tangent = diff.sub(up.clone().multiplyScalar(diff.dot(up)));
     const distArc = up.distanceTo(roamState.targetDir);
 
-    if (distArc < 0.055 || tangent.lengthSq() < 1e-6) {
+    const arrivalArc = curStop.isBridge ? 0.062 : 0.095;
+    if (distArc < arrivalArc || tangent.lengthSq() < 1e-6) {
       resetRoamProgress();
       roamState.pauseTimer = curStop.pauseSec ?? 3.2;
       if (curStop.action) {
@@ -2930,7 +2982,7 @@ function updateActiveMovement(dt) {
       return;
     }
 
-    const moveDir = tangent.normalize();
+    const rawMoveDir = tangent.normalize();
     if (flightGadgets.isFlying) {
       if (!flightGadgets.isLanding) {
         const flySpeed =
@@ -2942,13 +2994,16 @@ function updateActiveMovement(dt) {
                 ? 4.7
                 : 4.5;
         const stepAng = (flySpeed * dt) / WATER_R;
-        activeChar.dir.addScaledVector(moveDir, stepAng).normalize();
-        activeChar.forward.lerp(moveDir, Math.min(1, dt * 6)).normalize();
+        activeChar.dir.addScaledVector(rawMoveDir, stepAng).normalize();
+        activeChar.forward.lerp(rawMoveDir, Math.min(1, dt * 6)).normalize();
         activeChar.forward.sub(activeChar.dir.clone().multiplyScalar(activeChar.forward.dot(activeChar.dir))).normalize();
         activeChar.speedRatio = THREE.MathUtils.lerp(activeChar.speedRatio, 0.95, Math.min(1, dt * 6));
       }
       return;
     }
+
+    // Proactively arc smoothly around buildings, houses, windmills & trees BEFORE ever touching them!
+    const moveDir = computeRoamSafeMoveDir(up, rawMoveDir, Boolean(curStop.isBridge));
 
     // Track true net progress toward the waypoint so tiny edge-slides can NEVER trap the piggy in a jitter loop!
     if (distArc < roamState.bestDistArc - 0.005) {
@@ -2970,7 +3025,7 @@ function updateActiveMovement(dt) {
     if (!moved) {
       roamState.stuckTimer += dt;
       roamState.avoidFlipTimer += dt;
-      if (roamState.avoidFlipTimer > 1.25) {
+      if (roamState.avoidFlipTimer > 1.1) {
         roamState.avoidSign *= -1;
         roamState.avoidFlipTimer = 0;
       }
@@ -2988,9 +3043,9 @@ function updateActiveMovement(dt) {
       roamState.stuckTimer = Math.max(0, roamState.stuckTimer - dt * 1.5);
     }
 
-    // Graceful anti-oscillation escape: if close enough to the landmark stop, trigger it peacefully;
-    // otherwise if blocked without net progress for >3.0s, skip cleanly to the next stop!
-    if (roamState.noProgressTimer > 1.5 && distArc < 0.13) {
+    // Graceful anti-oscillation escape: if close enough to the scenic landmark, trigger it peacefully from standoff;
+    // otherwise if blocked without net progress for >2.1s, skip cleanly to the next open stop!
+    if (roamState.noProgressTimer > 1.15 && distArc < 0.16 && !curStop.isBridge) {
       resetRoamProgress();
       roamState.pauseTimer = curStop.pauseSec ?? 3.2;
       if (curStop.action) {
@@ -3000,7 +3055,7 @@ function updateActiveMovement(dt) {
       if (!skyTrain.isRiding) pickNextRoamWaypoint();
       return;
     }
-    if (roamState.stuckTimer > 2.2 || roamState.noProgressTimer > 3.2) {
+    if (roamState.stuckTimer > 1.6 || roamState.noProgressTimer > 2.2) {
       roamState.avoidSign *= -1;
       pickNextRoamWaypoint();
       return;
