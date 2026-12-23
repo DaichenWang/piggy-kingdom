@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { instantiateBlenderAsset } from './modelLoader.js?v=48';
+import { instantiateBlenderAsset } from './modelLoader.js?v=49';
 
 /**
  * Eggy Party (蛋仔派对) × Studio Ghibli 3D Fashion & Wardrobe System for《猪猪国》!
@@ -195,9 +195,22 @@ export class FashionManager {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw);
+      const validIds = {
+        head: new Set(FASHION_CATALOG.head.map((x) => x.id)),
+        face: new Set(FASHION_CATALOG.face.map((x) => x.id)),
+        outfit: new Set(FASHION_CATALOG.outfit.map((x) => x.id)),
+        back: new Set(FASHION_CATALOG.back.map((x) => x.id)),
+        skin: new Set(FASHION_CATALOG.skin.map((x) => x.id)),
+      };
       for (const cid of ['queen', 'general']) {
         if (parsed && parsed[cid]) {
-          this.state[cid] = { ...defaultLoadout(), ...parsed[cid] };
+          const merged = { ...defaultLoadout(), ...parsed[cid] };
+          for (const slot of Object.keys(validIds)) {
+            if (!validIds[slot].has(merged[slot])) {
+              merged[slot] = 'default';
+            }
+          }
+          this.state[cid] = merged;
         }
       }
     } catch {

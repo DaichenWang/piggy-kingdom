@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=48';
+import { createGlowSpriteTexture } from './textures.js?v=49';
 import {
   ANCHORS,
   WATER_R,
@@ -8,10 +8,10 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=48';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=48';
-import { createMouseChef, createNaiwa } from './characters.js?v=48';
-import { instantiateBlenderAsset } from './modelLoader.js?v=48';
+} from './planet.js?v=49';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=49';
+import { createMouseChef, createNaiwa } from './characters.js?v=49';
+import { instantiateBlenderAsset } from './modelLoader.js?v=49';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -917,7 +917,17 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
         pickupDir: pickupDir.clone(),
         midCreekDir: crossing.dir.clone(),
         startEvent(manualTrigger = false) {
-          if (this.phase !== 'idle' && !manualTrigger) return;
+          if (this.phase !== 'idle') {
+            if (manualTrigger && this.onEventMessage) {
+              this.onEventMessage(
+                'mouse',
+                this.phase === 'ready'
+                  ? '“香喷喷的「流水蒸肉」已经在下游竹栈道蒸好等着啦，快去尝鲜吧～”'
+                  : '“别急呀！上一盘「流水蒸肉」正在河里慢慢蒸着呢，快去下游竹栈道等着尝鲜吧～”'
+              );
+            }
+            return;
+          }
           this.phase = 'prep';
           this.timer = 2.0;
           this.stageT = 0;

@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=48';
+import { StyleManager } from './textures.js?v=49';
 import {
   ANCHORS,
   WATER_R,
@@ -11,21 +11,21 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=48';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=48';
-import { preloadBlenderAssets } from './modelLoader.js?v=48';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=48';
-import { buildWorldObjects } from './worldObjects.js?v=48';
-import { buildSkyCapsuleTrain } from './train.js?v=48';
-import { buildWorldCats } from './worldCats.js?v=48';
-import { buildBrushlandGrass } from './grass.js?v=48';
-import { buildSkyCatEvent } from './skyCat.js?v=48';
-import { buildWhirlwindEvent } from './whirlwind.js?v=48';
-import { buildWeatherSystem } from './weather.js?v=48';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=48';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=48';
-import { DailyDialogueManager } from './dialogues.js?v=48';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=48';
+} from './planet.js?v=49';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=49';
+import { preloadBlenderAssets } from './modelLoader.js?v=49';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=49';
+import { buildWorldObjects } from './worldObjects.js?v=49';
+import { buildSkyCapsuleTrain } from './train.js?v=49';
+import { buildWorldCats } from './worldCats.js?v=49';
+import { buildBrushlandGrass } from './grass.js?v=49';
+import { buildSkyCatEvent } from './skyCat.js?v=49';
+import { buildWhirlwindEvent } from './whirlwind.js?v=49';
+import { buildWeatherSystem } from './weather.js?v=49';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=49';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=49';
+import { DailyDialogueManager } from './dialogues.js?v=49';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=49';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -959,7 +959,11 @@ function findSafeWhirlwindLanding(fromDir) {
       .addScaledVector(t1, Math.cos(a) * distArc)
       .addScaledVector(t2, Math.sin(a) * distArc)
       .normalize();
-    if (isDryOrBridge(cand) && getObstacleClearance(cand, null) > 0.85) {
+    // Never land through a cottage roof, on a bridge deck, or inside/under the elevated train station!
+    const nearHouse = world.walkableHouses.some((h) => cand.distanceTo(h.dir) * WATER_R < 4.4);
+    const nearStation = skyTrain && cand.distanceTo(skyTrain.stationDir) * WATER_R < 5.4;
+    const walkInfo = getWalkableRadius(cand);
+    if (!nearHouse && !nearStation && !walkInfo.onBridge && isDryOrBridge(cand) && getObstacleClearance(cand, null) > 0.85) {
       return cand;
     }
   }
@@ -3142,9 +3146,22 @@ function updateOverheadBubbles() {
     },
   ];
 
+  const isFPView = viewMode === 'first_person' && isStarted && !isOverview && !isWardrobeOpen && !isZenIdle;
+  const activeKey = activeChar === queenState ? 'queen' : 'general';
+  const marginX = Math.min(155, Math.max(88, w * 0.28));
+
   for (const e of entries) {
     const el = bubbleEls[e.key];
     if (!el || !bubbleActive[e.key]) continue;
+
+    // In First-Person mode, dock the active piggy's own speech neatly at bottom-center so lines are never clipped above the camera!
+    if (isFPView && e.key === activeKey) {
+      el.style.visibility = 'visible';
+      el.style.left = `${(w * 0.5).toFixed(1)}px`;
+      el.style.top = `${Math.max(120, h - 118).toFixed(1)}px`;
+      continue;
+    }
+
     e.getPos();
     const distToCam = camera.position.distanceTo(_projPos);
     _projPos.project(camera);
@@ -3158,8 +3175,8 @@ function updateOverheadBubbles() {
       continue;
     }
     el.style.visibility = 'visible';
-    const sx = THREE.MathUtils.clamp((_projPos.x * 0.5 + 0.5) * w, 155, w - 155);
-    const sy = THREE.MathUtils.clamp((-_projPos.y * 0.5 + 0.5) * h - 14, 96, h - 85);
+    const sx = THREE.MathUtils.clamp((_projPos.x * 0.5 + 0.5) * w, marginX, Math.max(marginX, w - marginX));
+    const sy = THREE.MathUtils.clamp((-_projPos.y * 0.5 + 0.5) * h - 14, 96, Math.max(110, h - 85));
     el.style.left = `${sx.toFixed(1)}px`;
     el.style.top = `${sy.toFixed(1)}px`;
   }

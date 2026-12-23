@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { GLTFLoader } from '../vendor/GLTFLoader.js?v=48';
+import { GLTFLoader } from '../vendor/GLTFLoader.js?v=49';
 
 /**
  * Unified Blender 5.3.1 GLB Asset Bank & 三渲二 (3D-to-2D) Storybook Material Remapper.
@@ -9,11 +9,11 @@ import { GLTFLoader } from '../vendor/GLTFLoader.js?v=48';
  */
 
 const PACK_URLS = {
-  flora: './assets/models/ghibli_flora.glb?v=48',
-  characters: './assets/models/ghibli_characters.glb?v=48',
-  architecture: './assets/models/ghibli_architecture.glb?v=48',
-  trainClouds: './assets/models/ghibli_train_clouds.glb?v=48',
-  fashion: './assets/models/ghibli_fashion.glb?v=48',
+  flora: './assets/models/ghibli_flora.glb?v=49',
+  characters: './assets/models/ghibli_characters.glb?v=49',
+  architecture: './assets/models/ghibli_architecture.glb?v=49',
+  trainClouds: './assets/models/ghibli_train_clouds.glb?v=49',
+  fashion: './assets/models/ghibli_fashion.glb?v=49',
 };
 
 const loadedPacks = {};

@@ -70,6 +70,7 @@ export class CozyAudio {
       sfx: 0.85,
     };
     this.sfxEnabled = true;
+    this.rainIntensity = 0.0;
 
     // Dreamy warm Maj7 / Add9 lullaby chord progression (Fmaj7 -> Em7 -> Dm9 -> Cmaj7)
     this.chords = [
@@ -223,8 +224,8 @@ export class CozyAudio {
     rainAirFilter.frequency.value = 320;
 
     this.weatherRainGain = this.ctx.createGain();
-    this.weatherRainGain.gain.value = 0.0;
-    this.rainIntensity = 0.0;
+    // Preserve any rainIntensity already set before AudioContext unlocked!
+    this.weatherRainGain.gain.value = (this.rainIntensity || 0) * 0.30;
 
     rainSrc.connect(rainWarmFilter);
     rainWarmFilter.connect(rainAirFilter);
@@ -307,6 +308,7 @@ export class CozyAudio {
   // Soft felt-piano / warm Rhodes voice with gentle attack & long cozy decay
   _playFeltNote(freq, duration = 4.5, gainVal = 0.11, delay = 0, isBell = false) {
     if (!this.ctx || !this.musicBus || this.muted || this.levels.music <= 0.01) return;
+    if ((typeof document !== 'undefined' && document.hidden) || this.ctx.state !== 'running') return;
     const t0 = this.ctx.currentTime + delay;
 
     const osc = this.ctx.createOscillator();
@@ -345,6 +347,7 @@ export class CozyAudio {
   // Soft ASMR water droplet / hearth crackle micro-detail
   _playCracklePop() {
     if (!this.ctx || !this.master || this.muted || this.levels.crackle <= 0.05) return;
+    if ((typeof document !== 'undefined' && document.hidden) || this.ctx.state !== 'running') return;
     const t0 = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const env = this.ctx.createGain();
@@ -363,6 +366,7 @@ export class CozyAudio {
   _playWaterDroplet() {
     const rainBoost = this.rainIntensity || 0;
     if (!this.ctx || !this.master || this.muted || (this.levels.water <= 0.15 && rainBoost <= 0.1)) return;
+    if ((typeof document !== 'undefined' && document.hidden) || this.ctx.state !== 'running') return;
     const t0 = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const env = this.ctx.createGain();
