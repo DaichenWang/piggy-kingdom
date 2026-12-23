@@ -5,10 +5,10 @@ import {
   sampleTerrain,
   getTerrainRadius,
   placeOnSphere,
-} from './planet.js?v=45';
-import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=45';
-import { getPathFactor, registerClearing } from './paths.js?v=45';
-import { instantiateBlenderAsset } from './modelLoader.js?v=45';
+} from './planet.js?v=46';
+import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=46';
+import { getPathFactor, registerClearing } from './paths.js?v=46';
+import { instantiateBlenderAsset } from './modelLoader.js?v=46';
 
 /**
  * Non-Clipping Storybook Meadow Cats + Secret "Shooting Star on Cat's Face" Event!
@@ -27,8 +27,8 @@ const CAT_SPECS = [
     belly: 0xfff5e4,
     earPatch: 0xe09652,
     tailTip: 0xfff5e4,
-    // Sunny open meadow near Morning Meadow / Royal Hills (easily spotted right after spawn!)
-    seedDir: new THREE.Vector3(-0.18, 0.978, 0.11).normalize(),
+    // Sunny open meadow near Morning Meadow (well clear of streetlamps & observatory!)
+    seedDir: new THREE.Vector3(-0.24, 0.962, 0.12).normalize(),
   },
   {
     id: 'catCalico',
@@ -143,7 +143,7 @@ function findSafeCatSpot(seedDir, colliders, riverBridges, placedCatDirs) {
     if (getPathFactor(d) > 0.15) return false;
 
     for (const c of colliders) {
-      const minAng = (c.radius + 1.85) / PLANET_BASE_R;
+      const minAng = (Math.max(c.radius, 0.70) + 1.65) / PLANET_BASE_R;
       if (d.distanceTo(c.dir) < minAng) return false;
     }
     for (const b of riverBridges) {
@@ -251,7 +251,7 @@ export function buildWorldCats(scene, styleManager, colliders, riverBridges) {
       let clear = true;
       for (const col of colliders) {
         if (col === cat.colliderRef) continue;
-        if (cand.distanceTo(col.dir) * PLANET_BASE_R < col.radius + 0.95) {
+        if (cand.distanceTo(col.dir) * PLANET_BASE_R < Math.max(col.radius, 0.65) + 1.15) {
           clear = false;
           break;
         }
@@ -413,9 +413,23 @@ export function buildWorldCats(scene, styleManager, colliders, riverBridges) {
             const moveDir = tangent.normalize();
             const stepAng = (1.15 * dt) / PLANET_BASE_R;
             const nextDir = c.dir.clone().addScaledVector(moveDir, stepAng).normalize();
-            if (!sampleTerrain(nextDir).isWater) {
+            let stepBlocked = sampleTerrain(nextDir).isWater;
+            if (!stepBlocked) {
+              for (let ci = 0; ci < colliders.length; ci++) {
+                const col = colliders[ci];
+                if (col === c.colliderRef) continue;
+                if (nextDir.distanceTo(col.dir) * PLANET_BASE_R < Math.max(col.radius, 0.55) + 0.88) {
+                  stepBlocked = true;
+                  break;
+                }
+              }
+            }
+            if (!stepBlocked) {
               c.dir.copy(nextDir);
               c.colliderRef.dir.copy(nextDir);
+            } else {
+              c.targetDir.copy(c.homeDir);
+              c.behaviorTimer = Math.min(c.behaviorTimer, 0.6);
             }
             c.forward.lerp(moveDir, Math.min(1, dt * 6)).normalize();
             c.forward.sub(c.dir.clone().multiplyScalar(c.forward.dot(c.dir))).normalize();

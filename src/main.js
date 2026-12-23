@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=45';
+import { StyleManager } from './textures.js?v=46';
 import {
   ANCHORS,
   WATER_R,
@@ -11,21 +11,21 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=45';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=45';
-import { preloadBlenderAssets } from './modelLoader.js?v=45';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=45';
-import { buildWorldObjects } from './worldObjects.js?v=45';
-import { buildSkyCapsuleTrain } from './train.js?v=45';
-import { buildWorldCats } from './worldCats.js?v=45';
-import { buildBrushlandGrass } from './grass.js?v=45';
-import { buildSkyCatEvent } from './skyCat.js?v=45';
-import { buildWhirlwindEvent } from './whirlwind.js?v=45';
-import { buildWeatherSystem } from './weather.js?v=45';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=45';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=45';
-import { DailyDialogueManager } from './dialogues.js?v=45';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=45';
+} from './planet.js?v=46';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=46';
+import { preloadBlenderAssets } from './modelLoader.js?v=46';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=46';
+import { buildWorldObjects } from './worldObjects.js?v=46';
+import { buildSkyCapsuleTrain } from './train.js?v=46';
+import { buildWorldCats } from './worldCats.js?v=46';
+import { buildBrushlandGrass } from './grass.js?v=46';
+import { buildSkyCatEvent } from './skyCat.js?v=46';
+import { buildWhirlwindEvent } from './whirlwind.js?v=46';
+import { buildWeatherSystem } from './weather.js?v=46';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=46';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=46';
+import { DailyDialogueManager } from './dialogues.js?v=46';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=46';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -865,8 +865,12 @@ function showToast(title, body, duration = 5600) {
   elToastTitle.textContent = title;
   elToastBody.textContent = body;
   elToast.classList.add('visible');
+  document.body.classList.add('toast-open');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => elToast.classList.remove('visible'), duration);
+  toastTimer = setTimeout(() => {
+    elToast.classList.remove('visible');
+    document.body.classList.remove('toast-open');
+  }, duration);
 }
 
 /**
@@ -1982,6 +1986,13 @@ function startExperience() {
   audio.unlock();
   audio.playSoftClick();
   realignCamHeadingToActiveChar();
+  const isTouchPhone =
+    window.matchMedia &&
+    window.matchMedia('(pointer: coarse)').matches &&
+    window.innerWidth < 820;
+  if (isTouchPhone && actionMode === 'manual') {
+    setActionMode('idle_roam', false);
+  }
   const startBiome = getBiomeAt(activeChar.dir);
   setTimeout(() => showZeldaBanner(startBiome.zh, startBiome.en, `biome_${startBiome.id}`, true), 650);
   showDialogue(
