@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=57';
+import { createGlowSpriteTexture } from './textures.js?v=58';
 import {
   ANCHORS,
   WATER_R,
@@ -8,10 +8,10 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=57';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=57';
-import { createMouseChef, createNaiwa } from './characters.js?v=57';
-import { instantiateBlenderAsset } from './modelLoader.js?v=57';
+} from './planet.js?v=58';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=58';
+import { createMouseChef, createNaiwa } from './characters.js?v=58';
+import { instantiateBlenderAsset } from './modelLoader.js?v=58';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -2099,12 +2099,12 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     if (s.isWater || s.riverFactor > 0.04 || s.lakeFactor > 0.08) return false;
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
-      if (cand.distanceTo(c.dir) * PLANET_R < c.radius + extraBuffer) return false;
+      if (cand.distanceTo(c.dir) * WATER_R < c.radius + extraBuffer) return false;
     }
     for (let i = 0; i < walkableHouses.length; i++) {
       const h = walkableHouses[i];
       const houseR = Math.hypot(h.halfW, h.halfD) + extraBuffer;
-      if (cand.distanceTo(h.dir) * PLANET_R < houseR) return false;
+      if (cand.distanceTo(h.dir) * WATER_R < houseR) return false;
     }
     return true;
   };

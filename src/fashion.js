@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { instantiateBlenderAsset } from './modelLoader.js?v=57';
+import { instantiateBlenderAsset } from './modelLoader.js?v=58';
 
 /**
  * Eggy Party (蛋仔派对) × Studio Ghibli 3D Fashion & Wardrobe System for《猪猪国》!

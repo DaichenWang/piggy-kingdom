@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=57';
+import { StyleManager } from './textures.js?v=58';
 import {
   ANCHORS,
   WATER_R,
@@ -11,22 +11,22 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=57';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=57';
-import { preloadBlenderAssets } from './modelLoader.js?v=57';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=57';
-import { buildWorldObjects } from './worldObjects.js?v=57';
-import { buildSkyCapsuleTrain } from './train.js?v=57';
-import { buildWorldCats } from './worldCats.js?v=57';
-import { buildBrushlandGrass } from './grass.js?v=57';
-import { buildSkyCatEvent } from './skyCat.js?v=57';
-import { buildWhirlwindEvent } from './whirlwind.js?v=57';
-import { buildFlightGadgetSystem } from './flightGadgets.js?v=57';
-import { buildWeatherSystem } from './weather.js?v=57';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=57';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=57';
-import { DailyDialogueManager } from './dialogues.js?v=57';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=57';
+} from './planet.js?v=58';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=58';
+import { preloadBlenderAssets } from './modelLoader.js?v=58';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=58';
+import { buildWorldObjects } from './worldObjects.js?v=58';
+import { buildSkyCapsuleTrain } from './train.js?v=58';
+import { buildWorldCats } from './worldCats.js?v=58';
+import { buildBrushlandGrass } from './grass.js?v=58';
+import { buildSkyCatEvent } from './skyCat.js?v=58';
+import { buildWhirlwindEvent } from './whirlwind.js?v=58';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=58';
+import { buildWeatherSystem } from './weather.js?v=58';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=58';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=58';
+import { DailyDialogueManager } from './dialogues.js?v=58';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=58';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
