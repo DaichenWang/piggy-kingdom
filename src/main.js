@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=50';
+import { StyleManager } from './textures.js?v=51';
 import {
   ANCHORS,
   WATER_R,
@@ -11,21 +11,21 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=50';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=50';
-import { preloadBlenderAssets } from './modelLoader.js?v=50';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=50';
-import { buildWorldObjects } from './worldObjects.js?v=50';
-import { buildSkyCapsuleTrain } from './train.js?v=50';
-import { buildWorldCats } from './worldCats.js?v=50';
-import { buildBrushlandGrass } from './grass.js?v=50';
-import { buildSkyCatEvent } from './skyCat.js?v=50';
-import { buildWhirlwindEvent } from './whirlwind.js?v=50';
-import { buildWeatherSystem } from './weather.js?v=50';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=50';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=50';
-import { DailyDialogueManager } from './dialogues.js?v=50';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=50';
+} from './planet.js?v=51';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=51';
+import { preloadBlenderAssets } from './modelLoader.js?v=51';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=51';
+import { buildWorldObjects } from './worldObjects.js?v=51';
+import { buildSkyCapsuleTrain } from './train.js?v=51';
+import { buildWorldCats } from './worldCats.js?v=51';
+import { buildBrushlandGrass } from './grass.js?v=51';
+import { buildSkyCatEvent } from './skyCat.js?v=51';
+import { buildWhirlwindEvent } from './whirlwind.js?v=51';
+import { buildWeatherSystem } from './weather.js?v=51';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=51';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=51';
+import { DailyDialogueManager } from './dialogues.js?v=51';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=51';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -1139,8 +1139,14 @@ function toggleTrainRide() {
     generalState.velY = 0;
     realignCamHeadingToActiveChar();
     if (btnTrain) btnTrain.classList.remove('active');
+    const exitLines = [
+      '“刚才坐在小火车窗边看猪猪国的感觉真像翻开了一本会动的童话书呀！”',
+      '“小火车摇摇晃晃的好舒服，下车吹吹草坡上的微风也刚刚好呢～”',
+      '“从高架轨道上看下面的小溪和风车好迷你呀，下次黄昏我们再来坐一圈吧！”',
+      '“平安落地啦！牵好小手，继续去前面看看有没有散步的小猫吧～”',
+    ];
     showToast('🚂 已安全下车', '猪猪国王与猪猪将军牵着手走下了天空胶囊小火车。', 3200);
-    showDialogue('猪猪国王', '“刚才坐在小火车窗边看猪猪国的感觉真像童话书呀！”', 4000);
+    showDialogue('猪猪国王', exitLines[Math.floor(Math.random() * exitLines.length)], 4000);
   } else {
     const pod = skyTrain.boardTrain(activeChar.dir);
     isOverview = false;
@@ -1151,12 +1157,21 @@ function toggleTrainRide() {
       '猪猪国王与猪猪将军并排坐在靠窗小桌旁环游星球！按 E / Space / B 可随时下车。',
       5400
     );
-    playDailyScript({
-      lines: [
+    const boardScripts = [
+      [
         { speaker: '猪猪国王', text: `“哇，坐进${pod.nameZh}色的海云台天空胶囊小火车啦！靠窗看小溪和风车好治愈呀～”` },
         { speaker: '猪猪将军', text: '“陛下坐稳了！我们就这样并排坐在一起，慢慢绕着猪猪国看一整圈风景吧！”' },
       ],
-    });
+      [
+        { speaker: '猪猪将军', text: `“${pod.nameZh}号车厢的视野真棒，整片 Kelvin Grove 山丘和云海都在窗外慢慢滑过去呢！”` },
+        { speaker: '猪猪国王', text: '“车厢轻轻摇晃着，像坐在漂浮在云端的移动小书房里一样安心～”' },
+      ],
+      [
+        { speaker: '猪猪国王', text: '“咔嚓咔嚓……坐在靠窗双人座上，连时间都跟着铁轨慢下来了呢。”' },
+        { speaker: '猪猪将军', text: '“只要能这样陪陛下一起看窗外风景，绕着星球转多少圈我都乐意！”' },
+      ],
+    ];
+    playDailyScript({ lines: boardScripts[Math.floor(Math.random() * boardScripts.length)] });
   }
 }
 
@@ -1727,11 +1742,22 @@ function selectCharacter(targetId, announce = true) {
     audio.playSoftClick();
     if (announce && !isWardrobeOpen) {
       clearDialogueQueue();
+      const queenSwitchLines = [
+        '“按 1 切换回来啦！让我翻开笔记看看下一处奇观在哪儿。”',
+        '“推一推黑框眼镜，接下来由猪猪国王带路去发现温柔的小风景吧～”',
+        '“星空斗篷迎风飘起来啦！走，去看看玫瑰花和小猫们在干嘛。”',
+        '“交给我领路吧将军，今天也沿着慢悠悠的节奏探索猪猪国～”',
+      ];
+      const generalSwitchLines = [
+        '“按 2 交给我来开路，陛下请跟在我身后！”',
+        '“护卫将军报到！背好巨剑，前方的山坡和微风都由我先去探路～”',
+        '“陛下歇歇脚慢慢跟着走就好，想去雪山还是风车丘陵尽管吩咐！”',
+        '“领命！有我在前面护航，一路上连小石子都不会绊到陛下！”',
+      ];
+      const pool = activeChar === queenState ? queenSwitchLines : generalSwitchLines;
       showDialogue(
         activeChar.model.nameZh,
-        activeChar === queenState
-          ? '“按 1 切换回来啦！让我翻开笔记看看下一处奇观在哪儿。”'
-          : '“按 2 交给我来开路，陛下请跟在我身后！”',
+        pool[Math.floor(Math.random() * pool.length)],
         3400
       );
     }
@@ -1958,6 +1984,30 @@ function playRainUmbrellaDialogue() {
       lines: [
         { speaker: '猪猪将军', text: '“陛下，下小雨啦，快把您那把软萌的小伞撑起来，我们一起打伞走！”' },
         { speaker: '猪猪国王', text: '“嗯嗯，伞撑开啦！雨天的小溪、风车和绿草地看起来更像童话绘本了呢～”' },
+      ],
+    },
+    {
+      lines: [
+        { speaker: '猪猪国王', text: '“雨滴轻轻敲在小伞上的声音像八音盒一样，空气里全是青草和泥土的清新味道。”' },
+        { speaker: '猪猪将军', text: '“就像龙猫在公交站等车那样浪漫呢！陛下别淋湿，往我伞这边再靠一点吧。”' },
+      ],
+    },
+    {
+      lines: [
+        { speaker: '猪猪将军', text: '“细雨把玻璃罩和路灯都洗得亮晶晶的，感觉整颗星球都在温柔地深呼吸。”' },
+        { speaker: '猪猪国王', text: '“撑着小伞听雨声慢慢走，连下雨天都变成值得收藏的好日子啦～”' },
+      ],
+    },
+    {
+      lines: [
+        { speaker: '猪猪国王', text: '“唔，幸好我的小伞撑得够快，黑框眼镜一片雨珠都没沾到！”' },
+        { speaker: '猪猪将军', text: '“哈哈，等会儿雨停了说不定还能遇见把草地染得绿油油的晴天呢！”' },
+      ],
+    },
+    {
+      lines: [
+        { speaker: '猪猪将军', text: '“下雨的时候走在木桥上，溪水声和雨声混在一起，听起来超级助眠呢。”' },
+        { speaker: '猪猪国王', text: '“那我们就撑着伞慢慢散步，顺便看看有没有调皮的软风小龙卷路过吧～”' },
       ],
     },
   ];

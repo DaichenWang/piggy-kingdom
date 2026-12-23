@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { sampleTerrain, WATER_R } from './planet.js?v=50';
-import { getPathFactor } from './paths.js?v=50';
+import { sampleTerrain, WATER_R } from './planet.js?v=51';
+import { getPathFactor } from './paths.js?v=51';
 
 /**
  * Boutique Silky 60fps Topographic Compass Minimap (借鉴《塞尔达旷野之息 / 原神》小地图机制)

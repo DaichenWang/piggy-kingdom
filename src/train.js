@@ -4,11 +4,11 @@ import {
   PLANET_BASE_R,
   sampleTerrain,
   getTerrainRadius,
-} from './planet.js?v=50';
-import { createGlowSpriteTexture } from './textures.js?v=50';
-import { registerClearing } from './paths.js?v=50';
-import { createTicketPiggy } from './characters.js?v=50';
-import { instantiateBlenderAsset } from './modelLoader.js?v=50';
+} from './planet.js?v=51';
+import { createGlowSpriteTexture } from './textures.js?v=51';
+import { registerClearing } from './paths.js?v=51';
+import { createTicketPiggy } from './characters.js?v=51';
+import { instantiateBlenderAsset } from './modelLoader.js?v=51';
 
 /**
  * 360° Elevated Busan Haeundae Sky Capsule Train (釜山海云台天空胶囊小火车)
@@ -407,6 +407,13 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
     '“售票员小贴士：黄昏时分坐小火车看晚霞，车厢顶灯亮起来最浪漫啦！”',
     '“欢迎光临野外天空胶囊车站！车窗外能看到 Kelvin Grove 风车、小溪和散步的小猫哦！”',
     '“叮咚～请各位乘客保管好随身王冠和巨剑，按 E 就能并排坐进小火车环游一圈！”',
+    '“本次列车开往‘微风、云朵与所有温柔的地方’，全程免费，欢迎两位随时登车～”',
+    '“刚才薄荷绿号经过樱花树时，车顶还落了好几片粉色花瓣呢，浪漫极啦！”',
+    '“小火车摇摇晃晃的节奏最适合发呆啦，车厢小桌上还摆着温热的花果茶哦～”',
+    '“听说海云台的风吹到猪猪国后变得更软啦，坐上胶囊列车就能把整片草坡尽收眼底！”',
+    '“夜班星光专列也照常发车哦！从高架轨道上看满天繁星和地面暖灯，像在银河里航行呢。”',
+    '“走累了别客气，上来歇歇小短腿吧～我们绕着星球慢慢晃一圈，想去哪站随时下车！”',
+    '“叮咚！今日天气宜乘车、宜看云、宜和最喜欢的小猪并排靠窗数星星～”',
   ];
   let ticketLineIdx = 0;
   let ambientChatterTimer = 8.0;

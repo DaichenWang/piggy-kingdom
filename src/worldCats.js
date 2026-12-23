@@ -5,10 +5,10 @@ import {
   sampleTerrain,
   getTerrainRadius,
   placeOnSphere,
-} from './planet.js?v=50';
-import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=50';
-import { getPathFactor, registerClearing } from './paths.js?v=50';
-import { instantiateBlenderAsset } from './modelLoader.js?v=50';
+} from './planet.js?v=51';
+import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=51';
+import { getPathFactor, registerClearing } from './paths.js?v=51';
+import { instantiateBlenderAsset } from './modelLoader.js?v=51';
 
 /**
  * Non-Clipping Storybook Meadow Cats + Secret "Shooting Star on Cat's Face" Event!
@@ -181,6 +181,16 @@ const CAT_CHATTER_LINES = [
   '“咪呜！远远闻到下游小溪飘来的流水蒸肉香味啦，好馋喵～”',
   '“喵呜～刚洗完脸，抬头看看天上的大朵积雨云和小火车！”',
   '“喵！草坡上的野风吹得好舒服，要不要停下来陪我待一会儿呀？”',
+  '“咕噜……刚才一片粉粉的樱花瓣轻轻落在我耳朵尖上了喵～”',
+  '“喵呜～彩色天空胶囊小火车叮叮当当从头顶开过去，我数了三节车厢哦！”',
+  '“咪～如果心情有点累，就学我蜷成一小团晒晒太阳吧喵！”',
+  '“喵呜！Kelvin Grove 的风车转呀转，把草尖吹得像绿色的海浪一样～”',
+  '“咕噜咕噜……我把今天最软的一块草地留给散步路过的两只小猪啦喵。”',
+  '“喵？听说遇见圆滚滚的奶娃会有好运，那摸摸我的小脑袋也会双倍好运哦！”',
+  '“咪呜～傍晚路灯亮起来的时候，草地暖暖的，像盖了一层蜂蜜小毯子喵。”',
+  '“喵呜～刚刚听见溪水哗啦啦的声音，差点在原地打起小呼噜了呢。”',
+  '“喵！如果等会儿下小雨，我也想钻到你们可爱的小伞底下躲一躲呀～”',
+  '“咕噜……晚风告诉我，今天在这颗星球上的每一分钟都是好天气喵～”',
 ];
 
 export function buildWorldCats(scene, styleManager, colliders, riverBridges) {
