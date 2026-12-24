@@ -1,14 +1,15 @@
+import { installWash } from './lighting.js?v=72';
 import * as THREE from '../vendor/three.module.min.js';
 import {
   WATER_R,
   PLANET_BASE_R,
   sampleTerrain,
   getTerrainRadius,
-} from './planet.js?v=68';
-import { createGlowSpriteTexture } from './textures.js?v=68';
-import { registerClearing } from './paths.js?v=68';
-import { createTicketPiggy } from './characters.js?v=68';
-import { instantiateBlenderAsset } from './modelLoader.js?v=68';
+} from './planet.js?v=72';
+import { createGlowSpriteTexture } from './textures.js?v=72';
+import { registerClearing } from './paths.js?v=72';
+import { createTicketPiggy } from './characters.js?v=72';
+import { instantiateBlenderAsset } from './modelLoader.js?v=72';
 
 /**
  * 360° Elevated Busan Haeundae Sky Capsule Train (釜山海云台天空胶囊小火车)
@@ -297,11 +298,11 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
   const tieCount = 128;
   const tieInst = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.18, 0.08, 1.22),
-    new THREE.MeshToonMaterial({
+    installWash(new THREE.MeshToonMaterial({
       color: 0x946b4b,
       map: styleManager.woodPlankMap,
       gradientMap: styleManager.gradientMap,
-    }),
+    })),
     tieCount
   );
   const dummy = new THREE.Object3D();
@@ -344,8 +345,8 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
     cap.quaternion.setFromRotationMatrix(basisMat);
     trackGroup.add(cap);
 
+    colliders.push({ dir: s.dir.clone(), radius: 0.34, label: 'train_pillar' });
     if (!sampleTerrain(s.dir).isWater) {
-      colliders.push({ dir: s.dir.clone(), radius: 0.34, label: 'train_pillar' });
       registerClearing(s.dir, 0.022);
     }
   }

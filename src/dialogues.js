@@ -5,6 +5,26 @@
  * Rich Little Prince × Studio Ghibli fairytale pool (42 curated scripts, wide anti-repeat memory!).
  */
 
+// These conversations belong to their landmarks, outside the random daily pool.
+export const TRAVEL_MEMORIES = {
+  liberty: {
+    title: '纽约 · 你来找我的那天',
+    lines: [
+      { speaker: '猪猪将军', text: '“还记得你来纽约找我那次吗？我也想像她一样，举个火把让你一眼就能找到我。”' },
+      { speaker: '猪猪国王', text: '“笨将军，哪用得着火把。你朝我挥挥手就好啦。”' },
+      { speaker: '猪猪将军', text: '“那我只挥一下。剩下的时间，我想用两只手抱你。”' },
+    ],
+  },
+  yasur: {
+    title: '瓦努阿图 · 山里飞出的星星',
+    lines: [
+      { speaker: '猪猪国王', text: '“将军，还记得我们一起去瓦努阿图吗？”' },
+      { speaker: '猪猪将军', text: '“记得呀。你看，别处的星星往下落，这里的星星从山里往上飞。”' },
+      { speaker: '猪猪国王', text: '“那就再等一回。下一颗飞出来，我们一起许愿。”' },
+    ],
+  },
+};
+
 export const DAILY_SCRIPTS = [
   // --- 晨光绿野 (Morning Meadow) ---
   {
@@ -178,7 +198,7 @@ export const DAILY_SCRIPTS = [
     biomes: ['royalHills', 'starlightLake'],
     lines: [
       { speaker: '猪猪国王', text: '“这条银带小溪绕着整颗星球流了一整圈呢，站在木桥正中央听水声最治愈了。”' },
-      { speaker: '猪猪将军', text: '“咱们可不能直接踩进溪水里着凉，过河一定要乖乖走木桥哦，陛下！”' },
+      { speaker: '猪猪将军', text: '“陛下，今天走木桥，还是一起蹚水过去？我帮你提着斗篷！”' },
     ],
   },
   {

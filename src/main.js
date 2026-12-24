@@ -1,5 +1,6 @@
+import { updateWash } from './lighting.js?v=72';
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=68';
+import { StyleManager } from './textures.js?v=72';
 import {
   ANCHORS,
   WATER_R,
@@ -11,27 +12,27 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=68';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=68';
-import { preloadBlenderAssets } from './modelLoader.js?v=68';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=68';
-import { buildWorldObjects } from './worldObjects.js?v=68';
-import { buildSkyCapsuleTrain } from './train.js?v=68';
-import { buildWorldCats } from './worldCats.js?v=68';
-import { buildBrushlandGrass } from './grass.js?v=68';
-import { buildSkyCatEvent } from './skyCat.js?v=68';
-import { buildWhirlwindEvent } from './whirlwind.js?v=68';
-import { buildFlightGadgetSystem } from './flightGadgets.js?v=68';
-import { buildWeatherSystem } from './weather.js?v=68';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=68';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=68';
-import { DailyDialogueManager } from './dialogues.js?v=68';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=68';
+} from './planet.js?v=72';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=72';
+import { preloadBlenderAssets } from './modelLoader.js?v=72';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=72';
+import { buildWorldObjects } from './worldObjects.js?v=72';
+import { buildSkyCapsuleTrain } from './train.js?v=72';
+import { buildWorldCats } from './worldCats.js?v=72';
+import { buildBrushlandGrass } from './grass.js?v=72';
+import { buildSkyCatEvent } from './skyCat.js?v=72';
+import { buildWhirlwindEvent } from './whirlwind.js?v=72';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=72';
+import { buildWeatherSystem } from './weather.js?v=72';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=72';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=72';
+import { DailyDialogueManager, TRAVEL_MEMORIES } from './dialogues.js?v=72';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=72';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
  * - Enlarged planet (R = 33) with unbroken 360° creek
- * - Strict riverbank boundary (cannot step into river — must cross via arched bridges!)
+ * - Manual wading with bridge-aware scenic routes
  * - Soft yet eye-catching warm nighttime glow lighting driven by Day-Night Cycle
  * - Two switchable Action Modes: 🎮 自由操控 (Manual) | 🌱 放置漫游 (Idle Roam + Daily Dialogues)
  */
@@ -166,7 +167,7 @@ function makeCharacterState(model, startDir, startForward) {
     jumpY: 0,
     velY: 0,
     speedRatio: 0,
-    isSwimming: false,
+    waterDepth: 0,
     inspectTimer: 0,
     stepAccum: 0,
     stepSide: 1,
@@ -262,10 +263,11 @@ function updateDecals(dt) {
  */
 function getWalkableRadius(dir) {
   const s = sampleTerrain(dir);
-  let r = Math.max(s.radius, WATER_R);
+  let r = s.radius;
   let onBridge = false;
 
   for (const b of world.riverBridges) {
+    if (dir.dot(b.dir) < 0.95) continue; // Exclude the opposite side of the sphere.
     const offset = dir.clone().sub(b.dir).multiplyScalar(WATER_R);
     const alongLen = offset.dot(b.acrossDir);
     // Generous smooth entry aprons so walking onto/off ALL arched bridges never catches or sticks!
@@ -275,7 +277,8 @@ function getWalkableRadius(dir) {
       if (acrossWidth <= b.halfWidth * 1.22) {
         const u = THREE.MathUtils.clamp((alongLen / b.halfLen) * 0.5 + 0.5, 0, 1);
         const deckH = THREE.MathUtils.lerp(b.leftH ?? 0.2, b.rightH ?? 0.2, u) + Math.sin(u * Math.PI) * (b.archRise ?? 0.92) + 0.20;
-        const bridgeR = WATER_R + deckH;
+        const apron = THREE.MathUtils.smoothstep(Math.abs(alongLen)/b.halfLen, .93, 1.16);
+        const bridgeR = THREE.MathUtils.lerp(WATER_R + deckH, Math.max(s.radius, WATER_R), apron);
         if (bridgeR > r) {
           r = bridgeR;
           onBridge = true;
@@ -318,17 +321,14 @@ function getWalkableRadius(dir) {
       }
     }
   }
-  return { r, sample: s, onBridge, onWoodFloor };
+  return { r, sample: s, onBridge, onWoodFloor, depth: Math.max(0, WATER_R - r) };
 }
 
-/**
- * STRICT RIVER BOUNDARY: Returns true ONLY if the spot is dry land OR on a wooden bridge!
- * Characters CANNOT step into the creek or lake water.
- */
+// Land-only destinations for teleport, flight landing and planned tours.
 function isDryOrBridge(dir) {
-  const { sample, onBridge } = getWalkableRadius(dir);
-  if (onBridge) return true;
-  return !sample.isWater && sample.radius >= WATER_R + 0.06;
+  if (dir.distanceTo(world.yasur.dir) < .09) return false;
+  const info = getWalkableRadius(dir);
+  return info.onBridge || info.onWoodFloor || info.r >= WATER_R + .06;
 }
 
 /**
@@ -450,11 +450,6 @@ function getObstacleClearance(dir, otherCharDir = null) {
 }
 
 /**
- * Rock-solid anti-clipping & anti-stuck dry-land movement:
- * Blocks stepping into river, solid house walls, trees, windmills & landmarks,
- * while smoothly sliding along curves and self-healing if ever overlapping!
- */
-/**
  * Proactive Potential-Field Obstacle Avoidance for Auto-Roam:
  * Gently curves the piggy around buildings, houses, windmills, stones & trees from 2.6m away
  * BEFORE ever bumping into walls or getting pinched in corners!
@@ -505,16 +500,18 @@ function computeRoamSafeMoveDir(up, desiredDir, isBridgeStop = false) {
   return steer.normalize();
 }
 
-function tryAdvanceOnDryLand(charState, moveDir, speed, dt, otherCharDir = null, preferredSteerSign = 1) {
+function tryAdvance(charState, moveDir, speed, dt, otherCharDir = null, preferredSteerSign = 1) {
   const up = charState.dir;
   const curInfo = getWalkableRadius(up);
   const stepAngle = (speed * dt) / curInfo.r;
   const curClear = getObstacleClearance(up, otherCharDir);
-  const currentlyDry = isDryOrBridge(up);
-
+  // A tour started midstream must be able to leave the flat channel floor.
+  const allowWading = actionMode === 'manual' || curInfo.r < WATER_R + .06;
   const canStepTo = (cand) => {
-    const dryOk = isDryOrBridge(cand) || (!currentlyDry && getWalkableRadius(cand).sample.radius > curInfo.sample.radius);
-    if (!dryOk) return false;
+    const next = getWalkableRadius(cand);
+    if (!allowWading && !next.onBridge && !next.onWoodFloor && next.r < WATER_R + .06) return false;
+    // Don't snap between the riverbed and the top of a bridge through its railings.
+    if (next.onBridge !== curInfo.onBridge && Math.abs(next.r - curInfo.r) > .58) return false;
     const nextClear = getObstacleClearance(cand, otherCharDir);
     return nextClear >= 0 || nextClear > curClear + 0.002;
   };
@@ -545,7 +542,8 @@ function tryAdvanceOnDryLand(charState, moveDir, speed, dt, otherCharDir = null,
     }
   }
 
-  // 3. Pure shoreline tangent fallback
+  // 3. Only the planned tour needs to slide along a shoreline.
+  if (allowWading) return false;
   const shoreTangent = getRiverBankTangent(up);
   const slideAmt = moveDir.dot(shoreTangent);
   const slideSign = Math.abs(slideAmt) > 0.05 ? Math.sign(slideAmt) : 1;
@@ -606,7 +604,7 @@ function getSurfaceType(dir, walkInfo) {
 function syncCharacterTransform(state, dt, elapsed) {
   const walkInfo = getWalkableRadius(state.dir);
   const { r } = walkInfo;
-  state.isSwimming = false;
+  const previousDepth = state.waterDepth;
 
   const isWhirlwindFlying = whirlwind.isActive && state === activeChar;
   const isGadgetFlying = flightGadgets.isFlying;
@@ -618,7 +616,7 @@ function syncCharacterTransform(state, dt, elapsed) {
     if (state.jumpY <= 0) {
       state.jumpY = 0;
       state.velY = 0;
-      if (wasAir && state === activeChar && isStarted && !skyTrain.isRiding) {
+      if (!walkInfo.depth && wasAir && state === activeChar && isStarted && !skyTrain.isRiding) {
         const surface = getSurfaceType(state.dir, walkInfo);
         audio.playLandingThud(surface);
       }
@@ -626,7 +624,13 @@ function syncCharacterTransform(state, dt, elapsed) {
   }
   state.wasGrounded = state.jumpY <= 0.01;
 
-  const finalR = r + state.jumpY;
+  const flying = isWhirlwindFlying || isGadgetFlying;
+  const finalR = (flying ? Math.max(r, WATER_R) : r) + state.jumpY;
+  state.waterDepth = flying ? 0 : Math.max(0, WATER_R - finalR);
+  if (!previousDepth && state.waterDepth > 0) {
+    planet.stepInWater(state.dir, new THREE.Vector3(), elapsed);
+    state.stepAccum = 0;
+  }
   state.model.root.position.copy(state.dir).multiplyScalar(finalR);
 
   const up = state.dir;
@@ -646,7 +650,7 @@ function syncCharacterTransform(state, dt, elapsed) {
   state.model.animate(
     elapsed,
     state.speedRatio,
-    false,
+    state.waterDepth > .04,
     state.inspectTimer > 0,
     state.jumpY,
     state.velY,
@@ -672,6 +676,7 @@ let fpPitch = 0.04;
 const camHeading = queenState.forward.clone();
 const prevCamUp = queenState.dir.clone();
 let camPitch = 0.42;
+let framedMemory = null;
 let camDist = 12.6;
 
 let overviewTheta = 0.45;
@@ -901,6 +906,8 @@ const minimap = minimapCanvas
         { kind: 'obs', dir: world.wonders[0].dir, accent: '#7b87d6' },
         { kind: 'tower', dir: ANCHORS.guardianPass, accent: '#e3905c' },
         { kind: 'lake', dir: ANCHORS.starlightLake, accent: '#58b7cc' },
+        { kind: 'yasur', dir: world.yasur.dir, accent: '#a94b37' },
+        { kind: 'liberty', dir: world.liberty.dir, accent: '#378d80' },
         { kind: 'rose', dir: new THREE.Vector3(0.06, 0.992, 0.11).normalize(), accent: '#e87893' },
       ],
     })
@@ -941,6 +948,11 @@ function showZeldaBanner(titleZh, subEn, key = titleZh, force = false) {
 let toastTimer = null;
 let dialogueQueueTimers = [];
 let isDialoguePlaying = false;
+// Local discovery cards leave the four regional dialogue pools unchanged.
+const yasurCard = {
+  id: 'yasur', num: '🌋', en: 'MOUNT YASUR', zh: '亚苏尔火山',
+  caption: '瓦努阿图 · 塔纳岛。暮色落在灰坡上，山口又亮起一簇橘红的星星。',
+};
 let currentBiomeId = '';
 let nearestWonder = null;
 let nearCookedMeatDock = false;
@@ -949,6 +961,8 @@ let wasNearTrainStation = false;
 let nearNaiwa = false;
 let wasNearNaiwa = false;
 let nearestMeadowCat = null;
+let nearbyMemory = null;
+let playingMemory = null;
 
 function speakerNameToKey(speaker) {
   if (!speaker) return 'queen';
@@ -961,6 +975,7 @@ function speakerNameToKey(speaker) {
 }
 
 function clearDialogueQueue() {
+  playingMemory = null;
   for (const id of dialogueQueueTimers) clearTimeout(id);
   dialogueQueueTimers = [];
   for (const k of ['queen', 'general', 'mouse', 'ticket', 'cat', 'naiwa']) {
@@ -1004,20 +1019,21 @@ function showDialogue(speaker, text, duration = 4800) {
 // Wire Mouse Chef's「流水蒸肉」announcements + Non-Active Companion Reminder Bubble!
 if (world.steamingEvent) {
   world.steamingEvent.onEventMessage = (_who, text) => {
+    if (playingMemory) return;
     showDialogue('鼠鼠大厨', text, 5200);
     if (isStarted) {
       showToast('🍲 河畔随机事件 · 流水蒸肉', text.replace(/[“”]/g, ''), 4600);
     }
   };
   world.steamingEvent.onCompanionRemind = () => {
-    if (!isStarted) return;
+    if (!isStarted || playingMemory) return;
     const compName = companionChar.model.nameZh;
     const msg =
       companionChar === generalState
         ? '“陛下快看！鼠鼠大厨已经把鲜肉放到河面上开始做「流水蒸肉」啦，漂到下游就会慢慢蒸好哦！”'
         : '“将军快看溪水！鼠鼠大厨已经开始制作「流水蒸肉」啦，鲜肉正借着河底地热慢慢变熟呢！”';
     setTimeout(() => {
-      showDialogue(compName, msg, 5400);
+      if (!playingMemory) showDialogue(compName, msg, 5400);
     }, 650);
   };
 }
@@ -1330,7 +1346,7 @@ if (skyTrain.ticketPiggyInfo) {
   };
 }
 worldCats.setOnCatChatter((cat, line) => {
-  if (!isStarted || skyTrain.isRiding) return;
+  if (!isStarted || skyTrain.isRiding || playingMemory) return;
   activeSpeakingCat = cat;
   const spEl = bubbleEls.cat && bubbleEls.cat.querySelector('.ob-speaker');
   if (spEl) spEl.textContent = `🐱 小猫「${cat.nameZh}」`;
@@ -1439,6 +1455,9 @@ function playDailyScript(script) {
   const lineDuration = 4200;
   script.lines.forEach((line, idx) => {
     const tId = setTimeout(() => {
+      if (playingMemory === 'yasur' && (idx === 0 || idx === script.lines.length - 1)) {
+        world.yasur.erupt(clock.elapsedTime);
+      }
       showDialogue(line.speaker, line.text, lineDuration - 250);
     }, idx * lineDuration);
     dialogueQueueTimers.push(tId);
@@ -1446,6 +1465,7 @@ function playDailyScript(script) {
 
   const endId = setTimeout(() => {
     isDialoguePlaying = false;
+    playingMemory = null;
   }, script.lines.length * lineDuration + 600);
   dialogueQueueTimers.push(endId);
 }
@@ -1464,12 +1484,14 @@ function updateWonderHUD() {
 }
 
 function teleportToDir(targetDir, lookTargetDir, greetingText) {
+  framedMemory = null;
   if (whirlwind.isActive) {
     showToast('🌪️ 正在随风飘浮', '等小猪撑着小伞安全落地后，再传送去下一个景点吧！', 3000);
     return;
   }
   stopFlightImmediatelyAndGround();
   if (skyTrain.isRiding) toggleTrainRide();
+  clearDialogueQueue();
   const safeTarget = isDryOrBridge(targetDir) ? targetDir.clone() : activeChar.dir.clone();
   activeChar.dir.copy(safeTarget);
   activeChar.vel.set(0, 0, 0);
@@ -1487,6 +1509,35 @@ function teleportToDir(targetDir, lookTargetDir, greetingText) {
   isOverview = false;
   btnOverview.classList.remove('active');
   if (greetingText) showDialogue(activeChar.model.nameZh, greetingText, 4000);
+}
+
+function playMemory(id) {
+  // A passing river event shouldn't obscure the reunion.
+  clearTimeout(toastTimer);
+  elToast.classList.remove('visible');
+  document.body.classList.remove('toast-open');
+  playDailyScript(TRAVEL_MEMORIES[id]);
+  playingMemory = id;
+}
+
+function visitMemory(id) {
+  const { view, dir } = world[id];
+  teleportToDir(view, dir, null);
+  if (whirlwind.isActive) return;
+  // Leave a gap between the two silhouettes and keep the plinth visible.
+  const side = new THREE.Vector3().crossVectors(view, dir).normalize();
+  for (const sign of [1, -1]) {
+    const spot = view.clone().addScaledVector(side, sign * (id === 'yasur' ? 1.2 : 1.96) / WATER_R).normalize();
+    if (isDryOrBridge(spot) && getObstacleClearance(spot, activeChar.dir) > .1) {
+      companionChar.dir.copy(spot);
+      companionChar.forward.copy(dir).sub(spot).normalize();
+      break;
+    }
+  }
+  elZeldaBanner?.classList.remove('visible');
+  framedMemory = id;
+  playMemory(id);
+  if (actionMode === 'idle_roam') roamState.pauseTimer = 13.2;
 }
 
 function buildWorldMapDestinations() {
@@ -1524,6 +1575,20 @@ function buildWorldMapDestinations() {
         teleportToDir(front, world.naiwaInfo.dir, null);
         showDialogue('奶娃', '“嘿嘿，被你们找到啦！摸摸我圆滚滚的小肚子，按 E 领取「奶娃的祝福」吧～”', 5200);
       },
+    },
+    {
+      icon: '🗽',
+      name: '猪猪自由女神像',
+      dir: world.liberty.dir,
+      desc: '沿银带主桥西岸的岔路，看七芒冠和金色火炬。',
+      go: () => visitMemory('liberty'),
+    },
+    {
+      icon: '🌋',
+      name: '瓦努阿图 · 亚苏尔火山',
+      dir: world.yasur.dir,
+      desc: '从银带主桥东侧登上火山口，等一场橘红的星雨。',
+      go: () => visitMemory('yasur'),
     },
     ...world.wonders.map((w) => ({
       icon:
@@ -1631,6 +1696,22 @@ function renderGuideList() {
   });
   elGuideList.appendChild(trainItem);
 
+  for (const [id, icon, name] of [
+    ['liberty', '🗽', '猪猪自由女神像'],
+    ['yasur', '🌋', '瓦努阿图 · 亚苏尔火山'],
+  ]) {
+    const item = document.createElement('button');
+    item.className = 'guide-item';
+    item.innerHTML = '<span class="guide-dot">' + icon + '</span>' +
+      '<span class="guide-name">' + name + '</span><span class="guide-go">前往</span>';
+    item.addEventListener('click', () => {
+      elGuidePanel.classList.remove('visible');
+      btnGuide.classList.remove('active');
+      visitMemory(id);
+    });
+    elGuideList.appendChild(item);
+  }
+
   for (const w of world.wonders) {
     const item = document.createElement('button');
     item.className = `guide-item ${w.activated ? 'done' : ''}`;
@@ -1681,6 +1762,7 @@ function realignCamHeadingToActiveChar() {
 }
 
 function teleportNearWonder(wonder) {
+  framedMemory = null;
   let targetSpot = wonder.dir.clone();
   let compSpot = wonder.dir.clone();
 
@@ -1831,6 +1913,14 @@ function runRoamStopAction(action, stopName) {
   if (!action) return;
   activeChar.inspectTimer = 2.4;
 
+  if (action === 'liberty') {
+    framedMemory = 'liberty';
+    playMemory('liberty');
+    activeChar.forward.copy(world.liberty.dir).sub(activeChar.dir).normalize();
+    realignCamHeadingToActiveChar();
+    return;
+  }
+
   // 1. Trigger matching World Wonder directly!
   const matchedWonder = world.wonders.find((w) => w.id === action);
   if (matchedWonder) {
@@ -1961,7 +2051,7 @@ function setActionMode(mode, announce = true) {
     if (announce) {
       showToast(
         '🎮 已切换：自由操控模式',
-        '现在你可以使用 WASD 亲自探索猪猪国（过溪需走木桥）。按 P 可随时切换放置漫游。',
+        '用 WASD 探索猪猪国。可以走木桥，也可以直接蹚水过溪。按 P 切换放置漫游。',
         3200
       );
     }
@@ -2131,20 +2221,16 @@ function toggleWardrobe() {
 
 function toggleArtStyle() {
   audio.playSoftClick();
-  const next = styleManager.mode === 'storybook' ? 'clean3d' : 'storybook';
-  styleManager.setMode(next);
-  const isStory = next === 'storybook';
-  elPaperOverlay.style.opacity = isStory ? '1' : '0';
-  btnStyle.classList.toggle('active', isStory);
-  setBtnContent(btnStyle, '🎨', isStory ? '绘本画风' : '微缩 3D');
-  btnStyle.title = isStory ? '当前：手绘绘本（点击切换微缩 3D / V）' : '当前：微缩 3D（点击切换手绘绘本 / V）';
-  showToast(
-    isStory ? '已切换：手绘绘本风' : '已切换：微缩 3D 积木风',
-    isStory
-      ? '开启水彩笔触着色、细腻墨线描边与纸纹质感。'
-      : '开启纯净 3D 光影质感，可按 V 键随时对比。',
-    3000
-  );
+  const modes = ['paint', 'storybook', 'clean3d'];
+  const labels = ['风物绘本', '原版绘本', '微缩 3D'];
+  const i = (modes.indexOf(styleManager.mode) + 1) % modes.length;
+  styleManager.setMode(modes[i]);
+  elPaperOverlay.style.opacity = i === 2 ? '0' : '1';
+  btnStyle.classList.toggle('active', i !== 2);
+  setBtnContent(btnStyle, '🎨', labels[i]);
+  const hint = '按 V 切换至' + labels[(i + 1) % modes.length];
+  btnStyle.title = labels[i] + ' · ' + hint;
+  showToast('已切换至' + labels[i], hint, 2000);
 }
 
 function cycleTimeOfDay() {
@@ -2298,6 +2384,10 @@ function toggleWeatherRain() {
   );
 }
 
+elInteract.addEventListener('click', () => {
+  if (elInteract.classList.contains('visible') && !isOverview && !isZenIdle) triggerNearestWonder();
+});
+
 function triggerNearestWonder() {
   // If currently riding the Busan Sky Capsule Train, E disembarks cleanly!
   if (skyTrain.isRiding) {
@@ -2329,6 +2419,11 @@ function triggerNearestWonder() {
         { speaker: '猪猪将军', text: '“有奶娃的祝福加持，以后不管去哪儿散步都元气满满啦！”' },
       ],
     });
+    return;
+  }
+
+  if (nearbyMemory && !nearCookedMeatDock) {
+    if (playingMemory !== nearbyMemory) playMemory(nearbyMemory);
     return;
   }
 
@@ -2391,8 +2486,11 @@ function startExperience() {
   if (isTouchPhone && actionMode === 'manual') {
     setActionMode('idle_roam', false);
   }
-  const startBiome = getBiomeAt(activeChar.dir);
-  setTimeout(() => showZeldaBanner(startBiome.zh, startBiome.en, `biome_${startBiome.id}`, true), 650);
+  setTimeout(() => {
+    if (framedMemory) return;
+    const startBiome = getBiomeAt(activeChar.dir);
+    showZeldaBanner(startBiome.zh, startBiome.en, 'biome_' + startBiome.id, true);
+  }, 650);
   showDialogue(
     '猪猪国王',
     '“早安，猪猪国！前方有 Kelvin Grove 风电丘陵、贯穿星球的银带小溪与霜冠雪山，出发吧！”',
@@ -2700,6 +2798,7 @@ window.addEventListener('keydown', (e) => {
     toggleOverview();
   } else if (e.code === 'KeyR') {
     realignCamHeadingToActiveChar();
+    framedMemory = null;
     camPitch = 0.42;
     fpPitch = 0.04;
     camDist = 12.6;
@@ -2824,6 +2923,7 @@ canvas.addEventListener(
         activeChar.vel.lerp(fwd.multiplyScalar(spd), 0.32);
       }
     } else {
+      framedMemory = null;
       camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.012, 5.2, 26.0);
     }
   },
@@ -2904,10 +3004,17 @@ const clock = new THREE.Clock();
 
 function advanceCharacterSteps(charState, moveSpeed, dt) {
   charState.stepAccum += moveSpeed * dt;
-  if (charState.stepAccum > 1.02) {
+  if (charState.stepAccum > (charState.waterDepth > 0 ? .73 : 1.02)) {
     charState.stepAccum = 0;
     const info = getWalkableRadius(charState.dir);
     if (charState.jumpY < 0.05) {
+      if (info.depth > 0) {
+        charState.stepSide *= -1;
+        const offset = new THREE.Vector3().crossVectors(charState.dir, charState.forward)
+          .normalize().multiplyScalar(charState.stepSide * .18);
+        planet.stepInWater(charState.dir, offset, clock.elapsedTime);
+        return;
+      }
       if (info.sample.snowFactor > 0.30) {
         const right = new THREE.Vector3().crossVectors(charState.dir, charState.forward).normalize();
         charState.stepSide *= -1;
@@ -2965,7 +3072,7 @@ function updateActiveMovement(dt) {
     const tangent = diff.sub(up.clone().multiplyScalar(diff.dot(up)));
     const distArc = up.distanceTo(roamState.targetDir);
 
-    const arrivalArc = curStop.isBridge ? 0.062 : 0.095;
+    const arrivalArc = curStop.action === 'liberty' ? .044 : curStop.isBridge ? 0.062 : 0.095;
     if (distArc < arrivalArc || tangent.lengthSq() < 1e-6) {
       resetRoamProgress();
       roamState.pauseTimer = curStop.pauseSec ?? 3.2;
@@ -3014,7 +3121,7 @@ function updateActiveMovement(dt) {
     }
 
     const strollSpeed = 2.95;
-    const moved = tryAdvanceOnDryLand(
+    const moved = tryAdvance(
       activeChar,
       moveDir,
       strollSpeed,
@@ -3031,7 +3138,7 @@ function updateActiveMovement(dt) {
       }
       // Smoothly sidestep on the committed side (never rapid left-right twitching!)
       const sideRot = new THREE.Quaternion().setFromAxisAngle(up, 1.15 * roamState.avoidSign);
-      tryAdvanceOnDryLand(
+      tryAdvance(
         activeChar,
         moveDir.clone().applyQuaternion(sideRot),
         strollSpeed * 0.78,
@@ -3171,7 +3278,8 @@ function updateActiveMovement(dt) {
         activeChar.vel.set(0, 0, 0);
       }
     } else {
-      const targetSpeed = wantSprint ? APEX.SPRINT_SPEED : APEX.WALK_SPEED;
+      const drag = THREE.MathUtils.smoothstep(activeChar.waterDepth, 0, .64);
+      const targetSpeed = (wantSprint ? APEX.SPRINT_SPEED : APEX.WALK_SPEED) * (1 - .38 * drag);
       if (spd > 0.001) {
         const drop = spd * APEX.MOVE_FRICTION * dt;
         const newSpd = Math.max(0, spd - drop);
@@ -3202,7 +3310,7 @@ function updateActiveMovement(dt) {
   const moveSpd = activeChar.vel.length();
   if (moveSpd > 0.04) {
     const moveDir = activeChar.vel.clone().divideScalar(moveSpd);
-    const moved = tryAdvanceOnDryLand(activeChar, moveDir, moveSpd, dt, companionChar.dir);
+    const moved = tryAdvance(activeChar, moveDir, moveSpd, dt, companionChar.dir);
     if (!moved) {
       activeChar.vel.multiplyScalar(0.5);
     }
@@ -3245,8 +3353,9 @@ function updateCompanionAI(dt) {
       companionChar.speedRatio = THREE.MathUtils.lerp(companionChar.speedRatio, 0.9, Math.min(1, dt * 8));
       return;
     }
-    const followSpeed = distOnSphere > 7.5 ? 6.6 : Math.min(4.2, (distOnSphere - 2.0) * 2.2);
-    const moved = tryAdvanceOnDryLand(companionChar, moveDir, followSpeed, dt, activeChar.dir);
+    const drag = THREE.MathUtils.smoothstep(companionChar.waterDepth, 0, .64);
+    const followSpeed = distOnSphere > 7.5 ? 6.6 : Math.min(4.2 - drag, (distOnSphere - 2.0) * 2.2);
+    const moved = tryAdvance(companionChar, moveDir, followSpeed, dt, activeChar.dir);
     if (!moved && distOnSphere > 11.0) {
       const behind = activeChar.dir.clone().addScaledVector(activeChar.forward, -0.065).normalize();
       if (isDryOrBridge(behind)) companionChar.dir.copy(behind);
@@ -3266,6 +3375,10 @@ function updateCompanionAI(dt) {
 }
 
 function updateCamera(dt, elapsed) {
+  if (isDragging || isOverview || isWardrobeOpen || flightGadgets.isFlying || skyTrain.isRiding ||
+      (actionMode === 'manual' ? activeChar.vel.lengthSq() > .01 : roamState.pauseTimer <= 0)) {
+    framedMemory = null;
+  }
   const up = activeChar.dir;
   if (prevCamUp.distanceToSquared(up) > 1e-10) {
     const qTransport = new THREE.Quaternion().setFromUnitVectors(prevCamUp, up);
@@ -3418,7 +3531,7 @@ function updateCamera(dt, elapsed) {
     return;
   }
 
-  if (isZenIdle && !isDragging) {
+  if (isZenIdle && !isDragging && !framedMemory) {
     const qZen = new THREE.Quaternion().setFromAxisAngle(up, dt * 0.09);
     camHeading.applyQuaternion(qZen);
     camHeading.sub(up.clone().multiplyScalar(camHeading.dot(up))).normalize();
@@ -3429,8 +3542,9 @@ function updateCamera(dt, elapsed) {
 
   const charPos = activeChar.model.root.position;
   const steadyBack = camHeading.clone().negate();
-  const targetDist = isZenIdle ? 14.5 : camDist;
-  const targetPitch = isZenIdle ? 0.36 : camPitch;
+  const portrait = camera.aspect < .85;
+  const targetDist = framedMemory === 'liberty' ? (portrait ? 17.8 : 13.5) : isZenIdle ? 14.5 : camDist;
+  const targetPitch = framedMemory === 'liberty' ? .31 : isZenIdle ? 0.36 : camPitch;
 
   const horiz = Math.cos(targetPitch) * targetDist;
   const vert = Math.sin(targetPitch) * targetDist + 1.85;
@@ -3446,8 +3560,13 @@ function updateCamera(dt, elapsed) {
     desiredPos.copy(desiredDir).multiplyScalar(minDesiredR);
   }
 
-  const desiredLook = charPos.clone().addScaledVector(up, 1.45);
+  const desiredLook = charPos.clone().addScaledVector(up, framedMemory === 'liberty' ? 3.1 : 1.45);
 
+  if (framedMemory === 'yasur') {
+    const summit = world.yasur.root;
+    summit.localToWorld(portrait ? desiredPos.set(2.7, 24.5, 18.2) : desiredPos.set(5.1, 21.8, 13.7));
+    summit.localToWorld(desiredLook.set(-.55, 14.1, 1.1));
+  }
   const smooth = Math.min(1, dt * 7.2);
   camPosSmooth.lerp(desiredPos, smooth);
   const smoothDir = camPosSmooth.clone().normalize();
@@ -3476,8 +3595,8 @@ function updateDayNightAndBiome(dt) {
     btnTime.title = `当前：${tInfo.label} ${tInfo.timeStr}（点击切换昼夜时段 / T）`;
   }
 
-  // Only broad 4 Macro Regions trigger the Zelda-style banner — with 0.55s dwell hysteresis so borders NEVER flicker!
-  const biome = getBiomeAt(activeChar.dir);
+  const biome = activeChar.dir.distanceTo(world.yasur.dir) < .31
+    ? yasurCard : getBiomeAt(activeChar.dir);
   if (biome.id !== currentBiomeId) {
     if (currentBiomeId === '') {
       currentBiomeId = biome.id;
@@ -3499,7 +3618,7 @@ function updateDayNightAndBiome(dt) {
           elBiomeEn.textContent = biome.en;
           elBiomeZh.textContent = biome.zh;
           elBiomeCap.textContent = biome.caption;
-          if (isStarted) {
+          if (isStarted && !framedMemory) {
             showZeldaBanner(biome.zh, biome.en, `biome_${biome.id}`);
           }
         }
@@ -3562,7 +3681,15 @@ function updateDayNightAndBiome(dt) {
   }
   wasNearNaiwa = nearNaiwa;
 
+  nearbyMemory = null;
+  if (!skyTrain.isRiding && !flightGadgets.isFlying && !whirlwind.isActive) {
+    if (activeChar.dir.distanceTo(world.yasur.dir) < .16) nearbyMemory = 'yasur';
+    if (activeChar.dir.distanceTo(world.liberty.dir) < .194) nearbyMemory = 'liberty';
+  }
   nearestMeadowCat = !skyTrain.isRiding ? worldCats.getNearestCat(activeChar.dir, 0.13) : null;
+
+  // Walking right up to the cat still offers its own interaction.
+  if (!framedMemory && nearestMeadowCat && activeChar.dir.distanceTo(nearestMeadowCat.dir) < .05) nearbyMemory = null;
 
   if (skyTrain.isRiding && !isOverview && isStarted && !isZenIdle) {
     elInteractText.textContent = '下车离开天空胶囊小火车（也可按 Space / B）';
@@ -3575,6 +3702,11 @@ function updateDayNightAndBiome(dt) {
     elInteract.classList.add('visible');
   } else if (nearCookedMeatDock && !isOverview && isStarted && !isZenIdle && actionMode === 'manual') {
     elInteractText.textContent = '品尝刚蒸熟的「流水蒸肉」';
+    elInteract.classList.add('visible');
+  } else if (nearbyMemory && !isOverview && isStarted && !isZenIdle && actionMode === 'manual') {
+    elInteractText.textContent = window.innerWidth <= 600
+      ? (nearbyMemory === 'yasur' ? '海岛回忆' : '纽约回忆')
+      : '回忆「' + TRAVEL_MEMORIES[nearbyMemory].title + '」';
     elInteract.classList.add('visible');
   } else if (nearestMeadowCat && !isOverview && isStarted && !isZenIdle && actionMode === 'manual') {
     elInteractText.textContent = `陪小猫「${nearestMeadowCat.nameZh}」看一颗流星落在脸上`;
@@ -3638,14 +3770,14 @@ function updateOverheadBubbles() {
 
   const isFPView = viewMode === 'first_person' && isStarted && !isOverview && !isWardrobeOpen && !isZenIdle;
   const activeKey = activeChar === queenState ? 'queen' : 'general';
-  const marginX = Math.min(155, Math.max(88, w * 0.28));
+  const marginX = playingMemory ? Math.min(155, w * .5) : Math.min(155, Math.max(88, w * 0.28));
 
   for (const e of entries) {
     const el = bubbleEls[e.key];
     if (!el || !bubbleActive[e.key]) continue;
 
     // In First-Person mode, dock the active piggy's own speech neatly at bottom-center so lines are never clipped above the camera!
-    if (isFPView && e.key === activeKey) {
+    if (isFPView && (e.key === activeKey || (playingMemory && ['queen', 'general'].includes(e.key)))) {
       el.style.visibility = 'visible';
       el.style.left = `${(w * 0.5).toFixed(1)}px`;
       el.style.top = `${Math.max(120, h - 118).toFixed(1)}px`;
@@ -3684,8 +3816,9 @@ function animate() {
   skyTrain.update(dt, elapsed, dayLight.nightFactor, isStarted ? activeChar.dir : null);
 
   // Update Bamboo Copter & Jetpack flight altitude, trails, safe landing & Idle Roam spontaneous flying!
+  const wasFlying = flightGadgets.isFlying;
   const canAutoFly =
-    isStarted &&
+    isStarted && !playingMemory &&
     !skyTrain.isRiding &&
     !isOverview &&
     !isWardrobeOpen &&
@@ -3701,8 +3834,12 @@ function animate() {
     ascendHeld: !!keys['Space'],
     findSafeDryLandFn: findNearestSafeDryLand,
   });
+  if (wasFlying && !flightGadgets.isFlying && companionChar.dir.distanceTo(world.yasur.dir) < .09) {
+    companionChar.dir.copy(findNearestSafeDryLand(companionChar.dir));
+  }
 
   if (skyTrain.isRiding) {
+    queenState.waterDepth = generalState.waterDepth = 0;
     // Seat BOTH Piggy Queen & Piggy General side-by-side inside the Busan Sky Capsule!
     const qPose = skyTrain.getSeatedWorldPose('queen');
     const gPose = skyTrain.getSeatedWorldPose('general');
@@ -3731,26 +3868,26 @@ function animate() {
   if (world.steamingEvent) {
     planet.setMagmaGlow(world.steamingEvent.magmaGlow, world.steamingEvent.midCreekDir);
   }
-  planet.update(dt, elapsed, dayCycleT);
+  planet.update(dt, elapsed, dayCycleT, null, weather.intensity);
   grass.update(elapsed, dayLight.lightDir, dayLight.grassSun, dayLight.grassShadow, dayLight.nightFactor);
   world.update(dt, elapsed, dayLight.nightFactor);
   fashion.update(dt);
   worldCats.update(dt, elapsed, isStarted ? activeChar.dir : null);
-  skyCat.update(dt, elapsed, activeChar, isStarted && !skyTrain.isRiding);
+  skyCat.update(dt, elapsed, activeChar, isStarted && !skyTrain.isRiding && !playingMemory);
   const canWhirlwindAuto =
-    isStarted && !skyTrain.isRiding && !flightGadgets.isFlying && !isOverview && !isWardrobeOpen && !isCharInsideAnyHouse(activeChar);
+    isStarted && !playingMemory && !skyTrain.isRiding && !flightGadgets.isFlying && !isOverview && !isWardrobeOpen && !isCharInsideAnyHouse(activeChar);
   whirlwind.update(dt, elapsed, activeChar, weather.isRaining, canWhirlwindAuto, findSafeWhirlwindLanding);
 
   // Update Cozy Rainy Weather + ASMR Rain Audio + automatic Rain Umbrella Couple Dialogue!
   weather.update(dt, elapsed, activeChar.dir, activeChar.model.root.position.length());
-  if (weather.isRaining && !wasRainingLastFrame && isStarted) {
+  if (weather.isRaining && !wasRainingLastFrame && isStarted && !playingMemory) {
     updateUmbrellaUI();
     if (umbrellaMode === 'auto') audio.playUmbrellaToggle(true);
     playRainUmbrellaDialogue();
   }
   wasRainingLastFrame = weather.isRaining;
   audio.setRainWeather(weather.intensity);
-  renderer.toneMappingExposure = THREE.MathUtils.lerp(1.06, 0.94, weather.intensity);
+  renderer.toneMappingExposure = THREE.MathUtils.lerp(styleManager.mode === 'paint' ? 1.0 : 1.06, 0.94, weather.intensity);
   if (btnWeather) {
     const isR = weather.isRaining;
     const wIco = btnWeather.querySelector('.btn-ico');
@@ -3802,6 +3939,11 @@ function animate() {
     );
   }
 
+  const painted = styleManager.mode === 'paint';
+  updateWash(painted, elapsed, weather.intensity, sunLight, hemiLight, rimLight, camera,
+    queenModel.root, generalModel.root, skyTrain.isRiding || flightGadgets.isFlying || whirlwind.isActive);
+  sunLight.shadow.normalBias = painted && !isCoarseMobile ? 0.042 : 0.08;
+  sunLight.shadow.bias = painted && !isCoarseMobile ? -0.00018 : -0.0004;
   renderer.render(scene, camera);
 }
 
@@ -3824,6 +3966,7 @@ window.__piggyDebug = {
     return {
       biome: getBiomeAt(d),
       dry: isDryOrBridge(d),
+      waterDepth: getWalkableRadius(d).depth,
       elev: Number(s.elev.toFixed(2)),
       clearance: Number(getObstacleClearance(d, null).toFixed(2)),
       nearColliders: near,

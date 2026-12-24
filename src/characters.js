@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { instantiateBlenderAsset } from './modelLoader.js?v=68';
+import { instantiateBlenderAsset } from './modelLoader.js?v=72';
 
 /**
  * Blender 5.3.1 Studio-Sculpted 三渲二 (3D-to-2D) Character Cast for《猪猪国》(Piggy Kingdom)!
@@ -493,7 +493,7 @@ export function createPiggyQueen(styleManager) {
     fashionRig,
     getJetNozzleWorldPositions: flightRig.getJetNozzleWorldPositions,
     getMountTailWorldPosition: flightRig.getMountTailWorldPosition,
-    animate(time, speedRatio, _isSwimming, isInspecting, jumpY = 0, velY = 0, umbrellaOpen = false, umbrellaStyle = 'ghibli', flightMode = 'none', flightThrust = 0.6) {
+    animate(time, speedRatio, wading, isInspecting, jumpY = 0, velY = 0, umbrellaOpen = false, umbrellaStyle = 'ghibli', flightMode = 'none', flightThrust = 0.6) {
       const dt = Math.min(0.05, Math.max(0, time - lastTime));
       lastTime = time;
       const isGadgetFlying =
@@ -510,7 +510,7 @@ export function createPiggyQueen(styleManager) {
       const amp = Math.min(1, speedRatio) * gnd;
       const runF = Math.max(0, Math.min(1, (speedRatio - 0.62) / 0.55)) * gnd;
       if (!isAirborne && amp > 0.02) {
-        stridePhase += dt * (8.8 + runF * 5.8);
+        stridePhase += dt * (wading ? 7.2 : 8.8 + runF * 5.8);
       }
 
       const s = Math.sin(stridePhase);
@@ -535,11 +535,11 @@ export function createPiggyQueen(styleManager) {
       );
       leftLeg.position.y =
         baseLegLY +
-        Math.max(0, c) * (0.045 + runF * 0.03) * amp +
+        Math.max(0, c) * (wading ? 0.11 : 0.045 + runF * 0.03) * amp +
         airBlend * (flightMode === 'cloud' ? 0.01 : 0.035 + Math.max(0, riseT) * 0.025);
       rightLeg.position.y =
         baseLegRY +
-        Math.max(0, -c) * (0.045 + runF * 0.03) * amp +
+        Math.max(0, -c) * (wading ? 0.11 : 0.045 + runF * 0.03) * amp +
         airBlend * (flightMode === 'cloud' ? 0.01 : 0.035 + Math.max(0, riseT) * 0.025);
 
       const armSwing = (0.42 + runF * 0.36) * amp;
@@ -653,7 +653,7 @@ export function createPiggyGeneral(styleManager) {
     fashionRig,
     getJetNozzleWorldPositions: flightRig.getJetNozzleWorldPositions,
     getMountTailWorldPosition: flightRig.getMountTailWorldPosition,
-    animate(time, speedRatio, _isSwimming, _isInspecting, jumpY = 0, velY = 0, umbrellaOpen = false, umbrellaStyle = 'ghibli', flightMode = 'none', flightThrust = 0.6) {
+    animate(time, speedRatio, wading, _isInspecting, jumpY = 0, velY = 0, umbrellaOpen = false, umbrellaStyle = 'ghibli', flightMode = 'none', flightThrust = 0.6) {
       const dt = Math.min(0.05, Math.max(0, time - lastTime));
       lastTime = time;
       const isGadgetFlying =
@@ -670,7 +670,7 @@ export function createPiggyGeneral(styleManager) {
       const amp = Math.min(1, speedRatio) * gnd;
       const runF = Math.max(0, Math.min(1, (speedRatio - 0.62) / 0.55)) * gnd;
       if (!isAirborne && amp > 0.02) {
-        stridePhase += dt * (8.6 + runF * 5.8);
+        stridePhase += dt * (wading ? 7.2 : 8.6 + runF * 5.8);
       }
 
       const s = Math.sin(stridePhase);
@@ -695,11 +695,11 @@ export function createPiggyGeneral(styleManager) {
       );
       leftLeg.position.y =
         baseLegLY +
-        Math.max(0, c) * (0.045 + runF * 0.032) * amp +
+        Math.max(0, c) * (wading ? 0.11 : 0.045 + runF * 0.032) * amp +
         airBlend * (flightMode === 'cloud' ? 0.01 : 0.035 + Math.max(0, riseT) * 0.025);
       rightLeg.position.y =
         baseLegRY +
-        Math.max(0, -c) * (0.045 + runF * 0.032) * amp +
+        Math.max(0, -c) * (wading ? 0.11 : 0.045 + runF * 0.032) * amp +
         airBlend * (flightMode === 'cloud' ? 0.01 : 0.035 + Math.max(0, riseT) * 0.025);
 
       const armSwing = (0.46 + runF * 0.38) * amp;

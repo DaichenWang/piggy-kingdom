@@ -1176,6 +1176,8 @@ body.toast-open #zelda-banner {
 }
 
 #interact-prompt.visible {
+  cursor: pointer;
+  pointer-events: auto;
   opacity: 1;
   transform: translateY(0);
 }
@@ -1542,6 +1544,12 @@ body.toast-open #zelda-banner {
     right: 12px;
     bottom: 14px;
     left: auto;
+  }
+  .overhead-bubble {
+    width: min(260px, calc(100vw - 24px));
+  }
+  #interact-prompt {
+    padding: 8px 12px;
   }
   .brand-row {
     display: none;

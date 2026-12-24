@@ -1,3 +1,4 @@
+import { installWash } from './lighting.js?v=72';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
 
@@ -160,26 +161,26 @@ export function instantiateBlenderAsset(packName, nodeName, styleManager, opts =
 
     // Special hand-painted alpha-cutout willow & pine foliage textures
     if (matName.startsWith('Willow_Curtain')) {
-      mesh.material = new THREE.MeshToonMaterial({
+      mesh.material = installWash(new THREE.MeshToonMaterial({
         map: styleManager.willowFrondMap,
         gradientMap: styleManager.gradientMap,
         alphaTest: 0.28,
         side: THREE.DoubleSide,
         color: 0xf4ffea,
-      });
+      }), { foliage: true });
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       continue;
     }
     if (matName.startsWith('Pine_Fan') || matName.startsWith('SnowPine_Fan')) {
       const isSnow = matName.startsWith('SnowPine_Fan');
-      mesh.material = new THREE.MeshToonMaterial({
+      mesh.material = installWash(new THREE.MeshToonMaterial({
         map: isSnow ? styleManager.snowPineBoughMap : styleManager.pineBoughMap,
         gradientMap: styleManager.gradientMap,
         alphaTest: 0.34,
         side: THREE.DoubleSide,
         color: isSnow ? 0xf2faff : 0xf0ffec,
-      });
+      }), { foliage: true });
       mesh.castShadow = castShadow;
       mesh.receiveShadow = receiveShadow;
       continue;
@@ -249,6 +250,7 @@ export function instantiateBlenderAsset(packName, nodeName, styleManager, opts =
     const matOpts = {
       color: isStarryCape || isNavyHaori ? 0xffffff : finalHex,
       vertexColors: hasVertexColors && !isEmissive && !isEye,
+      foliage: isFoliage,
       useGrain: !isFlatNoGrain && !chosenMap,
       customMap: chosenMap,
       side: isStarryCape || isNavyHaori || matName.includes('Double') ? THREE.DoubleSide : THREE.FrontSide,

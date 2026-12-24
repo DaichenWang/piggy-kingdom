@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { sampleTerrain, WATER_R } from './planet.js?v=68';
-import { getPathFactor } from './paths.js?v=68';
+import { sampleTerrain, WATER_R } from './planet.js?v=72';
+import { getPathFactor } from './paths.js?v=72';
 
 /**
  * Boutique Silky 60fps Topographic Compass Minimap (借鉴《塞尔达旷野之息 / 原神》小地图机制)
@@ -98,6 +98,11 @@ function buildTopographicAtlas(atlasW = 720, atlasH = 360) {
         if (pathF > 0.14) {
           const pBlend = Math.max(0, Math.min(1, (pathF - 0.14) / 0.34));
           rgb = mixRGB(rgb, COL_PATH, pBlend * 0.88);
+        }
+        if (s.volcanic) {
+          const { r, mask } = s.volcanic;
+          const tint = r < 2.5 ? [255, 155, 72] : mixRGB([125, 85, 83], [214, 176, 144], r / 11);
+          rgb = mixRGB(rgb, tint, mask);
         }
         // Soft sandy shoreline transition right next to creek/lake
         if (hAbove < 0.34) {
@@ -218,6 +223,32 @@ function drawVectorLandmarkPin(ctx, x, y, kind, accentHex, scale = 1, alpha = 1,
       else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
     }
     ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (kind === 'yasur') {
+    ctx.beginPath();
+    ctx.moveTo(-5, 3.6);
+    ctx.lineTo(-1.8, -1.7);
+    ctx.lineTo(1.8, -1.7);
+    ctx.lineTo(5, 3.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ff862e';
+    ctx.beginPath();
+    ctx.arc(0, -3.8, 1.45, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'liberty') {
+    ctx.beginPath();
+    ctx.moveTo(-3, 0);
+    ctx.lineTo(3, 0);
+    ctx.lineTo(0, 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffb643';
+    ctx.beginPath();
+    ctx.ellipse(0, -2.9, 1.8, 2.5, .35, 0, Math.PI*2);
     ctx.fill();
     ctx.stroke();
   } else if (kind === 'rose') {

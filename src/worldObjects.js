@@ -1,5 +1,7 @@
+import { buildYasur } from './yasur.js?v=72';
+import { makeLiberty } from './liberty.js?v=72';
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=68';
+import { createGlowSpriteTexture } from './textures.js?v=72';
 import {
   ANCHORS,
   WATER_R,
@@ -8,10 +10,10 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=68';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=68';
-import { createMouseChef, createNaiwa } from './characters.js?v=68';
-import { instantiateBlenderAsset } from './modelLoader.js?v=68';
+} from './planet.js?v=72';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=72';
+import { createMouseChef, createNaiwa } from './characters.js?v=72';
+import { instantiateBlenderAsset } from './modelLoader.js?v=72';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -1866,6 +1868,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     const dir = new THREE.Vector3(Math.cos(theta) * radAtY, y, Math.sin(theta) * radAtY).normalize();
 
     const s = sampleTerrain(dir);
+    if (s.volcanic?.mask > .12) continue;
     if (s.radius < WATER_R + 0.30) continue;
     // Never place trees or shrubs on dirt roads, house courtyards, OR near the 360° Sky Capsule viaduct!
     if (getPathFactor(dir) > 0.14) continue;
@@ -2047,10 +2050,17 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     cloudOrbitGroup.add(cg);
   }
   scene.add(cloudOrbitGroup);
+  const yasur = buildYasur(scene, glowMgr, PLANET_BASE_R);
+  addCollider(yasur.dir, 3.72, 'yasur_crater');
+  const cloudDir = new THREE.Vector3();
 
   animated.push((dt) => {
     cloudOrbitGroup.rotation.y += dt * 0.015;
     cloudOrbitGroup.rotation.z += dt * 0.005;
+    for (const cloud of cloudOrbitGroup.children) {
+      cloudDir.copy(cloud.position).normalize().applyQuaternion(cloudOrbitGroup.quaternion);
+      cloud.visible = cloudDir.dot(yasur.dir) < .953;
+    }
   });
 
   // =========================================================================
@@ -2126,6 +2136,13 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       b.mesh.scale.setScalar(b.wonder.activated ? 0.65 : 1.0);
     }
   });
+
+  // At the fork between the plaza, creek path and west bridge ramp.
+  const liberty = makeLiberty(styleManager, glowMgr);
+  scene.add(liberty.root);
+  addCollider(liberty.dir, 1.52, 'piggy_liberty');
+  registerClearing(liberty.dir, .052);
+  animated.push(liberty.update);
 
   // 3 Curated Planned Scenic Tour Routes with Real Landmark Interactions (告别贴墙与卡死!)
   const mainBridge = riverBridges[0];
@@ -2217,12 +2234,13 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       id: 'pastoral',
       nameZh: '田园浪漫线',
       icon: '🌸',
-      desc: '书斋草坡 → 玫瑰花圃 → 猪猪之家前庭喝茶 → 鼠鼠河畔 → 银带木桥 → 猪猪石远眺许愿',
+      desc: '书斋草坡 → 玫瑰花圃 → 猪猪之家前庭喝茶 → 鼠鼠河畔 → 自由女神像 → 银带木桥 → 猪猪石远眺许愿',
       stops: [
         { name: '学者天文书斋草坡', dir: obsLookDir, pauseSec: 3.4, action: 'observatory' },
         { name: '小王子的玻璃罩玫瑰', dir: roseLookDir, pauseSec: 3.6, action: 'rose' },
         { name: '猪猪之家前庭喝茶', dir: homeCourtyardDir, pauseSec: 4.2, action: 'home' },
         { name: '鼠鼠大厨河畔草坪', dir: kitchenLookDir, pauseSec: 4.2, action: 'mouseKitchen' },
+        { name: '猪猪自由女神像', dir: liberty.view, pauseSec: 13.2, action: 'liberty' },
         { name: '银带主桥西岸', dir: mainWestApproach, pauseSec: 0.3, isBridge: true },
         { name: '银带木桥放河灯', dir: mainBridge.dir.clone(), pauseSec: 3.8, action: 'riverLanterns', isBridge: true },
         { name: '银带主桥东岸', dir: mainEastApproach, pauseSec: 0.3, isBridge: true },
@@ -2248,8 +2266,9 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       id: 'alpine',
       nameZh: '雪峰星湖线',
       icon: '🏔️',
-      desc: '跨桥登雪峰打伞赏极光 → 远眺守望明灯塔 → 星雾湖岸摇星铃 → 古碑草坡读诗',
+      desc: '自由女神像 → 跨桥登雪峰赏极光 → 远眺守望明灯塔 → 星雾湖岸摇星铃 → 古碑草坡读诗',
       stops: [
+        { name: '猪猪自由女神像', dir: liberty.view, pauseSec: 13.2, action: 'liberty' },
         { name: '银带主桥西岸', dir: mainWestApproach, pauseSec: 0.3, isBridge: true },
         { name: '银带主桥', dir: mainBridge.dir.clone(), pauseSec: 0.3, isBridge: true },
         { name: '银带主桥东岸', dir: mainEastApproach, pauseSec: 0.3, isBridge: true },
@@ -2345,9 +2364,12 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     mouseChefInfo,
     steamingEvent,
     piggyStoneDir,
+    liberty,
+    yasur,
     naiwaInfo,
     update(dt, elapsed, nightFactor = 0) {
       for (const fn of animated) fn(dt, elapsed);
+      yasur.update(dt, elapsed, nightFactor);
       glowMgr.update(elapsed, nightFactor);
 
       // Daytime butterflies flutter softly in sunlight (zero per-frame terrain queries for 60fps!)

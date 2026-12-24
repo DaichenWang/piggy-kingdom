@@ -1,8 +1,9 @@
+import { wash, washGLSL } from './lighting.js?v=72';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
-import { WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=68';
-import { getPathFactor, isInsideHouseFloor } from './paths.js?v=68';
-import { createPainterlyGrassBladeTexture } from './textures.js?v=68';
+import { ANCHORS, WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=72';
+import { getPathFactor, isInsideHouseFloor } from './paths.js?v=72';
+import { createPainterlyGrassBladeTexture } from './textures.js?v=72';
 
 /**
  * Blender 5.3.1 × Brushland × Studio Ghibli Velvety Meadow Grass Sea!
@@ -52,13 +53,18 @@ function sampleMatchingGroundColor(s, dir, target) {
 
 function createPainterlyGrassMaterial(uniforms, bladeTex, isWildflower = false) {
   return new THREE.ShaderMaterial({
+    lights: true,
     uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
+      ...wash,
       ...uniforms,
       uBladeMap: { value: bladeTex },
       uIsWildflower: { value: isWildflower ? 1.0 : 0.0 },
     },
     side: THREE.DoubleSide,
     vertexShader: `
+      #include <shadowmap_pars_vertex>
+      varying vec3 vGrassPos;
       attribute vec4 aBladeData;
       attribute vec3 aGroundCol;
       attribute vec3 aTipCol;
@@ -108,10 +114,19 @@ function createPainterlyGrassMaterial(uniforms, bladeTex, isWildflower = false) 
         vWorldNormal = normalize(mat3(instanceMatrix) * normal);
 
         vec4 worldPos = modelMatrix * instanceMatrix * vec4(localPos, 1.0);
+        vGrassPos = worldPos.xyz;
+        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * vec4(worldPos.xyz + vSurfNormal*.065,1.);
+        #endif
         gl_Position = projectionMatrix * viewMatrix * worldPos;
       }
     `,
     fragmentShader: `
+      #include <common>
+      #include <packing>
+      #include <shadowmap_pars_fragment>
+      ${washGLSL}
+      varying vec3 vGrassPos;
       uniform sampler2D uBladeMap;
       uniform float uIsWildflower;
       uniform vec3 uLightDir;
@@ -169,6 +184,24 @@ function createPainterlyGrassMaterial(uniforms, bladeTex, isWildflower = false) 
         vec3 nightAtmosphere = mix(vec3(1.0), vec3(0.56, 0.68, 0.86), uNightFactor * 0.68);
 
         vec3 finalCol = (albedo * shade * bakedAO + sssTip) * nightAtmosphere;
+        if (uPaint) {
+          float beam = sunlight(vGrassPos);
+          #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+            DirectionalLightShadow sh = directionalLightShadows[0];
+            beam *= getShadow(directionalShadowMap[0],sh.shadowMapSize,sh.shadowIntensity,
+                              sh.shadowBias,sh.shadowRadius,vDirectionalShadowCoord[0]);
+          #endif
+          float band = .52*smoothstep(.02,.15,ndl) + .48*smoothstep(.48,.58,ndl);
+          vec3 cool = mix(vec3(.13,.30,.42), vec3(.046,.10,.22), uNightFactor);
+          vec3 direct = uKeyColor * beam * band;
+          vec3 shadowGrass = albedo * cool + vec3(.009,.025,.049)*(1.-.76*uNightFactor);
+          finalCol = bakedAO * (shadowGrass + albedo*direct*vec3(.36,.32,.37));
+          finalCol += direct * vec3(.064,.064,.016) * h*h * (.28 + .72*smoothstep(.55,.72,vWindWave));
+          // Pull green blades toward the blue of the night sky without greying flowers.
+          float moon = smoothstep(.52,.96,uNightFactor) * (1. - isPetal*uIsWildflower);
+          finalCol = mix(finalCol, vec3(.43,.69,1.15)*finalCol.g, .61*moon);
+          finalCol = distanceWash(finalCol*contact(vGrassPos),vGrassPos);
+        }
         gl_FragColor = vec4(finalCol, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -228,7 +261,8 @@ export function buildBrushlandGrass(scene) {
     const s = sampleTerrain(dir);
 
     // Stay strictly out of water, off bare snow peaks, and off house interiors!
-    if (s.radius < WATER_R + 0.22) continue;
+    if (s.radius < WATER_R + .105 || dir.distanceTo(ANCHORS.starlightLake) < .103) continue;
+    if (s.volcanic?.mask > .22) continue;
     if (s.snowFactor > 0.26) continue;
     if (s.elev > 3.6) continue;
     if (isInsideHouseFloor(dir)) continue;
@@ -242,8 +276,8 @@ export function buildBrushlandGrass(scene) {
     }
 
     // Soft organic feathering near sandy riverbanks
-    const bankFade = Math.min(1, (s.radius - (WATER_R + 0.22)) / 0.45);
-    if (rng() > 0.34 + bankFade * 0.66) continue;
+    const bankFade = THREE.MathUtils.smoothstep(s.radius - WATER_R, .105, .63);
+    if (rng() > .21 + bankFade * .79) continue;
 
     const patchWave =
       0.5 + 0.5 * Math.sin(dir.x * 8.4 + dir.y * 6.5) * Math.cos(dir.z * 7.8 - dir.x * 4.2);
@@ -252,7 +286,7 @@ export function buildBrushlandGrass(scene) {
     qYaw.setFromAxisAngle(up, rng() * Math.PI * 2);
     q.multiply(qYaw);
 
-    const edgeShorten = pathF > 0.14 ? 0.68 : 1.0;
+    const edgeShorten = (pathF > .14 ? .68 : 1) * (.33 + .67 * bankFade);
     const isTallWheat = s.kelvinFactor > 0.35 && patchWave > 0.40;
     const hScale = ((isTallWheat ? 1.24 : 0.84) + rng() * 0.52) * edgeShorten;
     const wScale = (1.18 + rng() * 0.48) * edgeShorten;
@@ -347,7 +381,7 @@ export function buildBrushlandGrass(scene) {
     }
     inst.instanceMatrix.needsUpdate = true;
     inst.frustumCulled = false;
-    inst.receiveShadow = false;
+    inst.receiveShadow = true;
     inst.castShadow = false;
     grassGroup.add(inst);
     return inst;

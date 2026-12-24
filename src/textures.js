@@ -1,3 +1,4 @@
+import { installWash } from './lighting.js?v=72';
 import * as THREE from '../vendor/three.module.min.js';
 
 /**
@@ -900,38 +901,6 @@ export function createGoldenStarSpriteTexture() {
 }
 
 /**
- * Enhances a MeshToonMaterial with an indie-studio soft pastel Fresnel Rim Light
- * + optional stylized anime specular glint (for brass crowns, swords, ceramic glaze, eyes!)
- * via `onBeforeCompile` so characters, trees, and architecture pop with studio-grade 三渲二 depth!
- */
-function applyStorybookRim(material, rimColorHex = 0xfff5e0, rimStrength = 0.26, specStrength = 0.0) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uRimColor = { value: new THREE.Color(rimColorHex) };
-    shader.uniforms.uRimStrength = { value: rimStrength };
-    shader.uniforms.uSpecStrength = { value: specStrength };
-    shader.fragmentShader =
-      `uniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uSpecStrength;\n` +
-      shader.fragmentShader.replace(
-        '#include <dithering_fragment>',
-        `
-        vec3 nView = normalize(vNormal);
-        vec3 vDir = normalize(vViewPosition);
-        float rim = pow(1.0 - max(0.0, dot(nView, vDir)), 2.5);
-        gl_FragColor.rgb += uRimColor * rim * uRimStrength;
-        if (uSpecStrength > 0.001) {
-          vec3 keyDir = normalize(vec3(0.45, 0.72, 0.52));
-          vec3 halfVec = normalize(keyDir + vDir);
-          float spec = smoothstep(0.90, 0.96, max(0.0, dot(nView, halfVec)));
-          gl_FragColor.rgb += vec3(1.0, 0.97, 0.88) * spec * uSpecStrength;
-        }
-        #include <dithering_fragment>
-        `
-      );
-  };
-  return material;
-}
-
-/**
  * Hand-painted delicate Spring Weeping Willow Leaf-Spray alpha texture ("二月春风似剪刀")!
  * Renders individual tapered spring-green willow leaves cascading along slender drooping stems
  * instead of solid block cylinders!
@@ -1104,7 +1073,7 @@ export function createPainterlyGrassBladeTexture() {
 
 export class StyleManager {
   constructor() {
-    this.mode = 'storybook';
+    this.mode = 'paint';
     this.gradientMap = createToonGradientMap();
     this.grainMap = createWatercolorGrainTexture(42, 7);
     this.smallGrainMap = createWatercolorGrainTexture(99, 2);
@@ -1151,10 +1120,10 @@ export class StyleManager {
     } = options;
 
     // Cache & share identical static materials across hundreds of trees/rocks/props (HUGE FPS boost!)
-    const canCache = !unique && !emissive;
+    const canCache = !unique && !emissive && !options.ground;
     const mapId = customMap ? customMap.uuid : useGrain ? (grainRepeat ? 'g2' : 'g1') : 'none';
     const cacheKey = canCache
-      ? `${color}|${vertexColors ? 1 : 0}|${mapId}|${transparent ? opacity : 1}|${alphaTest}|${side}|${roughness}|${metalness}|${flatShading ? 1 : 0}|${rimStrength}|${rimColor}|${specStrength}`
+      ? `${color}|${vertexColors ? 1 : 0}|${mapId}|${transparent ? opacity : 1}|${alphaTest}|${side}|${roughness}|${metalness}|${flatShading ? 1 : 0}|${rimStrength}|${rimColor}|${specStrength}|${options.foliage ? 1 : 0}`
       : null;
     if (cacheKey && this.matCache.has(cacheKey)) {
       return this.matCache.get(cacheKey);
@@ -1177,9 +1146,7 @@ export class StyleManager {
       alphaTest,
       side,
     });
-    if (rimStrength > 0.001 || specStrength > 0.001) {
-      applyStorybookRim(toonMat, rimColor, rimStrength, specStrength);
-    }
+    installWash(toonMat, { rimColor, rimStrength, specStrength, ground: options.ground, waterRadius: options.waterRadius, foliage: options.foliage });
 
     const stdMat = new THREE.MeshStandardMaterial({
       color,
@@ -1203,7 +1170,7 @@ export class StyleManager {
 
   makeMesh(geometry, matOptions = {}, outlineOptions = null) {
     const { toonMat, stdMat } = this.createMaterial(matOptions);
-    const mesh = new THREE.Mesh(geometry, this.mode === 'storybook' ? toonMat : stdMat);
+    const mesh = new THREE.Mesh(geometry, this.mode !== 'clean3d' ? toonMat : stdMat);
     mesh.castShadow = matOptions.castShadow !== false;
     mesh.receiveShadow = matOptions.receiveShadow !== false;
 
@@ -1219,7 +1186,7 @@ export class StyleManager {
       });
       outlineMesh = new THREE.Mesh(geometry, outlineMat);
       outlineMesh.scale.setScalar(1 + thickness);
-      outlineMesh.visible = this.mode === 'storybook';
+      outlineMesh.visible = this.mode !== 'clean3d';
       outlineMesh.castShadow = false;
       outlineMesh.receiveShadow = false;
       mesh.add(outlineMesh);
@@ -1230,8 +1197,8 @@ export class StyleManager {
   }
 
   registerMesh(mesh, toonMat, stdMat, outlineMesh = null) {
-    mesh.material = this.mode === 'storybook' ? toonMat : stdMat;
-    if (outlineMesh) outlineMesh.visible = this.mode === 'storybook';
+    mesh.material = this.mode !== 'clean3d' ? toonMat : stdMat;
+    if (outlineMesh) outlineMesh.visible = this.mode !== 'clean3d';
     const entry = { mesh, toonMat, stdMat, outlineMesh, origToonMap: toonMat.map, origStdMap: stdMat.map };
     mesh.userData.__styleEntry = entry;
     this.entries.push(entry);
@@ -1278,7 +1245,7 @@ export class StyleManager {
 
   setMode(mode) {
     this.mode = mode;
-    const isStory = mode === 'storybook';
+    const isStory = mode !== 'clean3d';
     for (const e of this.entries) {
       e.mesh.material = isStory ? e.toonMat : e.stdMat;
       if (e.outlineMesh) e.outlineMesh.visible = isStory;

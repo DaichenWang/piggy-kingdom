@@ -1,10 +1,14 @@
+import { yasurProfile, paintYasur, lightCrater } from './yasur.js?v=72';
+import { dressBanks } from './riverbank.js?v=72';
+import { mergeVertices } from '../vendor/BufferGeometryUtils.js';
+import { wash, washGLSL } from './lighting.js?v=72';
 import * as THREE from '../vendor/three.module.min.js';
 import {
   createGlowSpriteTexture,
   createCrescentMoonTexture,
   createGoldenStarSpriteTexture,
-} from './textures.js?v=68';
-import { getPathFactor } from './paths.js?v=68';
+} from './textures.js?v=72';
+import { getPathFactor } from './paths.js?v=72';
 
 /**
  * Indie-Studio Spherical Planet Terrain, Natural Meandering River,
@@ -221,7 +225,9 @@ export function sampleTerrain(dir) {
   const lakeIsland = 1 - smoothstep(0.048, 0.098, dLake);
   const lakeFactor = Math.max(0, lakeRaw - lakeIsland * 1.2);
 
-  const waterCarve = Math.max(riverFactor, lakeFactor);
+  // Round off the junction where the creek enters the lake.
+  const overlap = Math.max(0, .17 - Math.abs(riverFactor - lakeFactor));
+  const waterCarve = Math.min(1, Math.max(riverFactor, lakeFactor) + overlap * overlap / .68);
   if (waterCarve > 0.001) {
     // Smooth shallow sandbar shelf -> gentle riverbed (-0.68 below WATER_R)
     const targetBed = WATER_R - PLANET_BASE_R - 0.68;
@@ -229,18 +235,33 @@ export function sampleTerrain(dir) {
     elev = THREE.MathUtils.lerp(elev, targetBed, shelfCurve);
   }
 
-  if (lakeIsland > 0.01) {
-    elev = Math.max(elev, WATER_R - PLANET_BASE_R + 0.38 * lakeIsland + 0.06);
+  // Keep the pavilion pad level but ease its skirt continuously into the lake.
+  if (dLake < .133) {
+    const pad = WATER_R - PLANET_BASE_R + .44;
+    elev = THREE.MathUtils.lerp(pad, elev, smoothstep(.057, .133, dLake));
   }
 
+  // Compress the slope around the waterline without raising the channel floor.
+  // Low-frequency coves alternate grassy points and exposed shoals.
+  if (floodplainMask > 0) {
+    const h = PLANET_BASE_R + elev - WATER_R;
+    const margin = 1 - smoothstep(.085, .54, Math.abs(h));
+    const cove = sNoise(x * 3.2, y * 3.2, z * 3.2);
+    const islandSafe = smoothstep(.06, .095, dLake);
+    elev += margin * floodplainMask * islandSafe * (.062 * cove - .39 * h);
+  }
+
+  const volcanic = yasurProfile(dir, PLANET_BASE_R);
+  if (volcanic) elev = THREE.MathUtils.lerp(elev, volcanic.height, volcanic.mask);
   const radius = PLANET_BASE_R + elev;
 
   const snowZone = 1 - smoothstep(0.24, 0.62, minSnowDist);
-  const snowFactor = smoothstep(2.25, 3.25, elev) * Math.max(snowZone, 0.55);
+  const snowFactor = volcanic ? 0 : smoothstep(2.25, 3.25, elev) * Math.max(snowZone, 0.55);
 
   return {
     radius,
     elev,
+    volcanic,
     snowFactor,
     riverFactor,
     lakeFactor,
@@ -416,6 +437,35 @@ const SKY_KEYS = [
   },
 ];
 
+// Time, zenith, sky, horizon, key, sky bounce, ground bounce, haze, key/fill energy.
+const printKeys = [
+  [0,    0x111939,0x273962,0x5e6586,0x95caff,0x859fe1,0x655682,0x364976, .61,.84],
+  [.19,  0x34446e,0xa787a3,0xffbc99,0xffbaa0,0xb9b8e7,0x85618c,0xb189a6, .77,.94],
+  [.27,  0x679fc1,0xeab7ad,0xffe5b5,0xffbe83,0xbfc7fb,0x96769b,0xe2b6ad, 1.95,1.10],
+  [.44,  0x2786b1,0x72c2d5,0xfff6db,0xffedc3,0xb0ccfa,0x9389b2,0x8ec4cb, 2.15,1.08],
+  [.61,  0x328db8,0x8ccdd8,0xffedb7,0xffdf9e,0xaec4f5,0x9582a0,0x9fc9cc, 2.14,1.08],
+  [.73,  0x63649b,0xf4997b,0xffdb86,0xffa454,0xb3acf3,0x966088,0xe3958a, 2.24,1.03],
+  [.81,  0x282c59,0x905477,0xf08a76,0xb1bdff,0x9d9cdc,0x6c5185,0x955980, .68,.91],
+  [.92,  0x141e43,0x344674,0x70658d,0x98cbff,0x819adf,0x695882,0x405080, .63,.85],
+];
+printKeys.push([1, ...printKeys[0].slice(1)]);
+const swatches = printKeys.map(row => row.slice(1,8).map(hex => new THREE.Color(hex)));
+const rainGrey = new THREE.Color('#91a9b8');
+const grey = new THREE.Color();
+
+function applyPrintPalette(p, t, rain) {
+  t = ((t % 1) + 1) % 1;
+  const i = printKeys.findIndex(k => k[0] > t) - 1;
+  const a = printKeys[i], b = printKeys[i+1];
+  const f = THREE.MathUtils.smoothstep(t, a[0], b[0]);
+  const colors = [p.top, p.mid, p.horizon, p.sunCol, p.hemiSky, p.hemiGnd, wash.uMist.value];
+  colors.forEach((c,j) => c.lerpColors(swatches[i][j],swatches[i+1][j],f));
+  p.sunInt = THREE.MathUtils.lerp(a[8],b[8],f);
+  p.hemiInt = THREE.MathUtils.lerp(a[9],b[9],f);
+  grey.copy(rainGrey).multiplyScalar(1 - .78*p.nightFactor);
+  for (const c of [p.top,p.mid,p.horizon,wash.uMist.value]) c.lerp(grey, .74*rain);
+}
+
 function sampleDayPalette(cycleT) {
   const t = ((cycleT % 1) + 1) % 1;
   let a = SKY_KEYS[0];
@@ -486,25 +536,47 @@ export function getTimePhaseInfo(cycleT) {
  * - Crisp animated white shoreline foam wrapping all riverbanks & the Starlight Lake island!
  * - Flowing painterly stream lines & sparkling sun/moon specular glints!
  */
-function buildHandPaintedWater(scene) {
-  const waterGeo = new THREE.IcosahedronGeometry(WATER_R, 76);
-  const pos = waterGeo.attributes.position;
-  const depths = new Float32Array(pos.count);
-  const flowPhase = new Float32Array(pos.count);
-
+function buildHandPaintedWater(scene, terrain) {
+  // Reuse the bank triangles, keeping signed depths even on the dry vertices.
+  // This keeps the zero-depth contour on the same edge as the visible shoreline.
+  const waterGeo = new THREE.BufferGeometry();
+  const ground = terrain.attributes.position;
+  const indices = terrain.index.array;
+  const ids = new Map();
+  const positions = [], depths = [], faces = [];
   const dir = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    dir.fromBufferAttribute(pos, i).normalize();
-    const s = sampleTerrain(dir);
-    // Positive when underwater, 0 right at the shoreline, negative on dry land
-    depths[i] = Math.max(-0.2, Math.min(1.0, (WATER_R - s.radius) / 0.85));
-    // Smooth coordinate running along the 360° creek for directional flowing stream streaks
-    flowPhase[i] = Math.atan2(dir.y * 0.88 - dir.z * 0.45, dir.x * 0.45 + dir.z * 0.88);
+  const depth = new Float32Array(ground.count);
+  for (let i = 0; i < ground.count; i++) {
+    depth[i] = WATER_R - dir.fromBufferAttribute(ground, i).length();
   }
-  waterGeo.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
-  waterGeo.setAttribute('aFlow', new THREE.BufferAttribute(flowPhase, 1));
+  for (let i = 0; i < indices.length; i += 3) {
+    if (depth[indices[i]] < 0 && depth[indices[i+1]] < 0 && depth[indices[i+2]] < 0) continue;
+    for (let j = i; j < i+3; j++) {
+      const id = indices[j];
+      if (!ids.has(id)) {
+        ids.set(id, depths.length);
+        depths.push(depth[id] / .85);
+        dir.fromBufferAttribute(ground,id).setLength(WATER_R);
+        positions.push(dir.x, dir.y, dir.z);
+      }
+      faces.push(ids.get(id));
+    }
+  }
+  waterGeo.setIndex(faces);
+  waterGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  waterGeo.setAttribute('aDepth', new THREE.Float32BufferAttribute(depths, 1));
 
+  const ripples = Array.from({ length: 8 }, () => new THREE.Vector4(0,0,0,-10));
+  let nextRipple = 0;
+  function stepInWater(up, side, time) {
+    const p = up.clone().multiplyScalar(WATER_R).add(side);
+    ripples[nextRipple].set(p.x,p.y,p.z,time);
+    nextRipple = (nextRipple+1) % ripples.length;
+  }
   const waterUniforms = {
+    ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
+    uSteps: { value: ripples },
+    ...wash,
     uTime: { value: 0 },
     uShallowCol: { value: new THREE.Color('#8cebe6') },
     uDeepCol: { value: new THREE.Color('#339ac4') },
@@ -517,37 +589,44 @@ function buildHandPaintedWater(scene) {
 
   const waterMat = new THREE.ShaderMaterial({
     uniforms: waterUniforms,
+    lights: true,
     transparent: true,
     vertexShader: `
+      #include <shadowmap_pars_vertex>
       attribute float aDepth;
-      attribute float aFlow;
       varying float vDepth;
-      varying float vFlow;
       varying vec3 vNormalW;
       varying vec3 vWorldPos;
       varying vec3 vDir;
       void main() {
         vDepth = aDepth;
-        vFlow = aFlow;
+
         vDir = normalize(position);
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vWorldPos = wp.xyz;
-        vNormalW = normalize(mat3(modelMatrix) * normal);
+        vNormalW = vDir;
+        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * vec4(wp.xyz+vDir*.035,1.);
+        #endif
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
     fragmentShader: `
+      #include <common>
+      #include <packing>
+      #include <shadowmap_pars_fragment>
+      ${washGLSL}
       uniform float uTime;
       uniform vec3 uShallowCol;
       uniform vec3 uDeepCol;
       uniform vec3 uFoamCol;
       uniform vec3 uLightDir;
       uniform float uNightFactor;
+      uniform vec4 uSteps[8];
       uniform float uMagmaGlow;
       uniform vec3 uMagmaCenter;
 
       varying float vDepth;
-      varying float vFlow;
       varying vec3 vNormalW;
       varying vec3 vWorldPos;
       varying vec3 vDir;
@@ -572,9 +651,15 @@ function buildHandPaintedWater(scene) {
 
       void main() {
         float d = clamp(vDepth, 0.0, 1.0);
+        // Seamless world-space coordinates, including the far side of the globe.
+        float vFlow = dot(vDir,vec3(.52,1.4,-.84)) + .11*sin(vDir.z*8.);
 
         // 1. Brushland Watercolor Depth Wash: translucent sandy-aqua shallows -> muted sage-cerulean deep
         vec3 baseCol = mix(uShallowCol, uDeepCol, smoothstep(0.08, 0.72, d));
+        if (uPaint) {
+          baseCol = mix(vec3(.14,.53,.39),vec3(.026,.26,.32),smoothstep(.08,.75,d));
+          baseCol = mix(baseCol,uDeepCol,.12);
+        }
 
         // 1b. Geothermal Magma Riverbed Glow (for the "流水蒸肉" random event — faint glowing red-orange cracks beneath the creek!)
         if (uMagmaGlow > 0.01) {
@@ -589,15 +674,15 @@ function buildHandPaintedWater(scene) {
         }
 
         // 2. Subtle woven canvas & broad painterly water ripple wash
-        vec2 uvStream = vec2(vFlow * 18.0 - uTime * 1.15, (vDir.x * 20.0 + vDir.y * 16.0 - vDir.z * 18.0));
+        vec2 uvStream = vec2(vFlow * 25.0 - uTime * .58, (vDir.x * 95.0 - vDir.y * 45.0 - vDir.z * 61.0));
         float nBroad = vnoise(uvStream * 0.45);
         float nFine = vnoise(uvStream * 1.85 + vec2(uTime * 0.35, -uTime * 0.2));
         float canvasWeave = sin(vDir.x * 180.0) * sin(vDir.z * 180.0) * 0.025;
-        baseCol += (nBroad - 0.5) * 0.08 + canvasWeave;
+        baseCol += (nBroad - 0.5) * 0.055 + canvasWeave*.46;
 
         // 3. Delicate longitudinal painted current streaks flowing downstream!
         float streak = smoothstep(0.64, 0.90, vnoise(vec2(vFlow * 14.0 - uTime * 1.35, uvStream.y * 1.6)));
-        baseCol = mix(baseCol, uFoamCol, streak * 0.22 * smoothstep(0.16, 0.50, d));
+        baseCol = mix(baseCol, uFoamCol, streak * 0.053 * smoothstep(0.16, 0.50, d));
 
         // 4. BRUSHLAND SIGNATURE: Discontinuous, broken horizontal brush-dab foam & stippled shoreline dots!
         //    (Never a rigid solid continuous outline!)
@@ -605,10 +690,11 @@ function buildHandPaintedWater(scene) {
         float dotSpecks = smoothstep(0.68, 0.88, vnoise(vec2(vFlow * 64.0 - uTime * 1.05, uvStream.y * 4.5)));
         float wobble = (dabBreakup - 0.5) * 0.065;
 
-        float shoreBand = 1.0 - smoothstep(0.015, 0.145, d + wobble);
-        float brokenDabs = shoreBand * smoothstep(0.32, 0.68, dabBreakup);
-        float shoreDots = smoothstep(0.04, 0.24, d) * (1.0 - smoothstep(0.24, 0.34, d)) * dotSpecks * 0.55;
-        float foam = clamp(brokenDabs * 0.86 + shoreDots, 0.0, 1.0);
+        float bank = d + wobble;
+        float shoreBand = 1. - smoothstep(.014,.045,abs(bank-.075));
+        float brokenDabs = shoreBand * smoothstep(.34,.67,dabBreakup);
+        float shoreDots = smoothstep(.08,.19,d) * (1.-smoothstep(.19,.28,d))*dotSpecks;
+        float foam = brokenDabs*.48 + shoreDots*.42;
         vec3 col = mix(baseCol, uFoamCol, foam * (1.0 - uNightFactor * 0.38));
 
         // 5. Crisp tiny sunlit / moonlit white specular sparkle flecks + dreamy nighttime star-reflections!
@@ -626,17 +712,56 @@ function buildHandPaintedWater(scene) {
         col = mix(col, uFoamCol, fresnel * 0.20);
 
         // 7. Brushland ultra-natural translucent shallow shelf fade (reveals wet golden sand gently!)
-        float alpha = mix(0.28, 0.92, smoothstep(0.0, 0.34, d));
-        alpha = max(alpha, foam * 0.90);
+        float alpha = mix(.025,.83,smoothstep(.0,.52,d));
+        alpha = max(alpha, foam);
 
+        if (uPaint) {
+          float facing = smoothstep(-.04,.25,dot(vNormalW,uKey));
+          float beam = sunlight(vWorldPos)*facing;
+          #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+            DirectionalLightShadow sh = directionalLightShadows[0];
+            beam *= getShadow(directionalShadowMap[0],sh.shadowMapSize,sh.shadowIntensity,
+                               sh.shadowBias,sh.shadowRadius,vDirectionalShadowCoord[0]);
+          #endif
+          col *= vec3(.27,.46,.64) * (1.-.57*uNightFactor) + .35*beam*uKeyColor;
+          col = mix(col,uMist,.07 + .20*fresnel + .14*uRain);
+          col += uKeyColor*beam*smoothstep(.35,.58,specMask)*smoothstep(.57,.75,nFine)*.56;
+          col += vec3(.21,.33,.30)*beam*smoothstep(.78,.89,nFine)*smoothstep(.56,.79,nBroad);
+          col = distanceWash(col,vWorldPos);
+        }
+        // Short paired wave fronts, left behind in world space by each footfall.
+        float wake = 0.;
+        for (int i=0; i<8; ++i) {
+          float age = (uTime-uSteps[i].w)/.92;
+          if (age < 0. || age >= 1.) continue;
+          float r = distance(vWorldPos,uSteps[i].xyz) + wobble*.65;
+          float front = r - (.12 + .97*age);
+          float ring = 1.-smoothstep(.009,.048,abs(front));
+          ring += .44 * (1.-smoothstep(.006,.032,abs(front+.17)));
+          wake = max(wake,ring*(1.-smoothstep(.18,1.,age))*(.42+.58*dabBreakup));
+        }
+        if (uPaint) {
+          // A meniscus hugs the character even after the last footfall fades.
+          float foot = min(distance(vWorldPos,uFootA),distance(vWorldPos,uFootB));
+          float edge = abs(foot - length(vec2(d*.85,.47+wobble)));
+          wake = max(wake,(1.-smoothstep(.008,.038,edge))*(.22+.25*dabBreakup));
+        }
+        wake *= smoothstep(.0,.10,d);
+        col = mix(col,vec3(.78,.99,.91),wake*(.82-.42*uNightFactor));
+        alpha = max(alpha,wake);
         gl_FragColor = vec4(col, alpha);
+        if (uPaint) {
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
       }
     `,
   });
 
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+  waterMesh.receiveShadow = true;
   scene.add(waterMesh);
-  return { waterMesh, waterUniforms };
+  return { waterMesh, waterUniforms, stepInWater };
 }
 
 /**
@@ -780,8 +905,10 @@ export function getMeadowGroundColor(s, dir, target = new THREE.Color()) {
 }
 
 export function buildPlanet(scene, styleManager, lights) {
-  // Higher subdivision (86) for silky-smooth fairytale hills and seamless gentle riverbanks!
-  const geo = new THREE.IcosahedronGeometry(1, 86);
+  // Weld shared vertices before displacement. Preserve UV seams for the paper texture.
+  const shell = new THREE.IcosahedronGeometry(1, 116);
+  const geo = mergeVertices(shell);
+  shell.dispose();
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
 
@@ -794,10 +921,10 @@ export function buildPlanet(scene, styleManager, lights) {
   const colHillLight = new THREE.Color('#92bf63');
   const colKelvinHill = new THREE.Color('#d4b862');
   const colKelvinMeadow = new THREE.Color('#95ba60');
-  const colSandBank = new THREE.Color('#efe0be');
-  const colWetSand = new THREE.Color('#c8b087');
+  const colSandBank = new THREE.Color('#ebc384');
+  const colWetSand = new THREE.Color('#a4885f');
   const colMossBank = new THREE.Color('#809e62');
-  const colRiverBed = new THREE.Color('#84a9ab');
+  const colRiverBed = new THREE.Color('#6d9c89');
   const colRockSlate = new THREE.Color('#9e9ca8');
   const colSnowWarm = new THREE.Color('#fffdf9');
   const colSnowShadow = new THREE.Color('#dde8f6');
@@ -842,31 +969,17 @@ export function buildPlanet(scene, styleManager, lights) {
       c.lerp(pCol, smoothstep(0.05, 0.72, pathF) * 0.90);
     }
 
-    // 4-Layer Brushland Natural Riverbank Transition (Meadow -> Mossy Bank -> Dry Warm Sand -> Wet Damp Sand -> Shallow Pebble Bed!)
     const bankDist = s.radius - WATER_R;
-    const shoreVar = 0.08 * sNoise(dir.x * 16.0, dir.y * 16.0, dir.z * 16.0);
-    const bAdj = bankDist + shoreVar;
-    if (bAdj < 0.72) {
-      // Layer 1: Soft mossy-sage riparian fringe
-      const mossMix = 1 - smoothstep(0.24, 0.72, bAdj);
-      c.lerp(colMossBank, mossMix * 0.58);
-    }
-    if (bAdj < 0.38) {
-      // Layer 2: Warm cream dry sand / pebble shelf
-      const sandMix = 1 - smoothstep(0.06, 0.38, bAdj);
-      c.lerp(colSandBank, sandMix * 0.85);
-    }
-    if (bAdj < 0.14) {
-      // Layer 3: Darker damp wet sand right at the waterline (classic Brushland shoreline depth!)
-      const wetMix = 1 - smoothstep(-0.18, 0.14, bAdj);
-      c.lerp(colWetSand, wetMix * 0.82);
-    }
-    if (bankDist < -0.14) {
-      // Layer 4: Soft sandy-teal submerged riverbed visible beneath translucent shallow water
-      const bedMix = smoothstep(-0.14, -0.58, bankDist);
-      c.lerp(colRiverBed, bedMix * 0.85);
+    if (bankDist < .58) {
+      const beach = sNoise(dir.x*5.7, dir.y*5.7, dir.z*5.7);
+      const edge = bankDist + beach*.065;
+      c.lerp(colMossBank, (1-smoothstep(.14,.58,edge))*.85);
+      c.lerp(colSandBank, (1-smoothstep(.035,.235,edge))*.95);
+      c.lerp(colWetSand, (1-smoothstep(-.01,.064,bankDist))*.86);
+      c.lerp(colRiverBed, smoothstep(.025,.4,-bankDist)*.88);
     }
 
+    if (s.volcanic) paintYasur(c, s.volcanic);
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -880,20 +993,24 @@ export function buildPlanet(scene, styleManager, lights) {
     vertexColors: true,
     useGrain: true,
     grainRepeat: true,
+    ground: true,
+    waterRadius: WATER_R,
     roughness: 0.92,
     metalness: 0.0,
     rimStrength: 0.16,
     rimColor: 0xfff8e8,
   });
 
+  for (const mat of [toonMat, stdMat]) lightCrater(mat, PLANET_BASE_R);
   const planetMesh = new THREE.Mesh(geo, toonMat);
   planetMesh.receiveShadow = true;
   planetMesh.castShadow = true;
   styleManager.registerMesh(planetMesh, toonMat, stdMat);
   scene.add(planetMesh);
+  dressBanks(scene, styleManager, geo, WATER_R, sampleTerrain, ANCHORS.starlightLake);
 
   // Hand-painted GLSL water sphere with flowing currents & white shoreline foam!
-  const { waterMesh, waterUniforms } = buildHandPaintedWater(scene);
+  const { waterMesh, waterUniforms, stepInWater } = buildHandPaintedWater(scene, geo);
 
   // Atmospheric halo
   const atmoUniforms = { uColor: { value: new THREE.Color('#d2f0ff') } };
@@ -923,10 +1040,12 @@ export function buildPlanet(scene, styleManager, lights) {
       }
     `,
   });
-  scene.add(new THREE.Mesh(atmoGeo, atmoMat));
+  const halo = new THREE.Mesh(atmoGeo, atmoMat);
+  scene.add(halo);
 
   // Sky dome
   const skyUniforms = {
+    ...wash,
     uTop: { value: new THREE.Color('#5ba9eb') },
     uMid: { value: new THREE.Color('#a0d8fa') },
     uHorizon: { value: new THREE.Color('#eef7ff') },
@@ -945,6 +1064,8 @@ export function buildPlanet(scene, styleManager, lights) {
       }
     `,
     fragmentShader: `
+      uniform bool uPaint;
+      uniform float uRain, uCloudTime;
       uniform vec3 uTop;
       uniform vec3 uMid;
       uniform vec3 uHorizon;
@@ -952,6 +1073,30 @@ export function buildPlanet(scene, styleManager, lights) {
       varying vec3 vDir;
       void main() {
         float elev = abs(vDir.y);
+        if (uPaint) {
+          // Anchor the sky to the local horizon, including the far side of the planet.
+          vec3 ray = normalize(vDir*280.0 - cameraPosition);
+          float radius = max(33.,length(cameraPosition));
+          float dip = sqrt(max(0.,1.-1089./(radius*radius)));
+          float h = dot(ray,normalize(cameraPosition)) + dip;
+          float farView = smoothstep(49.,72.,radius);
+          h = mix(h, .48 + .7*ray.y, farView);
+          vec3 sky = mix(uHorizon,uMid,smoothstep(-.16,.17,h));
+          sky = mix(sky,uTop,smoothstep(.09,.58,h));
+          // Narrow broken banks of light on the horizon.
+          vec3 p = ray*13.;
+          float drift = .06*uCloudTime;
+          float curl = sin(p.x+drift+sin(p.y)) + sin(p.z*1.7-drift)*.66
+                     + .27*cos(3.1*p.x+p.y+drift);
+          float brush = sin(112.*h+curl*1.6) + .55*cos(237.*h+2.*curl);
+          float banks = curl + .34*brush - 34.*abs(h-.14+.009*curl);
+          sky = mix(sky,uHorizon,smoothstep(.09,.42,banks)*.31*(1.-farView));
+          float sun = max(0.,dot(ray,uSunDir));
+          sky += vec3(1.,.69,.31) * pow(sun,14.) * .44 * (1.-uRain);
+          gl_FragColor = vec4(sky,1.);
+          #include <colorspace_fragment>
+          return;
+        }
         vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.45, elev));
         col = mix(col, uTop, smoothstep(0.35, 0.95, elev));
         float sunGlow = pow(max(0.0, dot(vDir, normalize(uSunDir))), 10.0);
@@ -1141,7 +1286,7 @@ export function buildPlanet(scene, styleManager, lights) {
   const sunOrb = new THREE.Group();
   const sunDisc = new THREE.Mesh(
     new THREE.SphereGeometry(7.2, 24, 24),
-    new THREE.MeshBasicMaterial({ color: 0xfff5c7 })
+    new THREE.MeshBasicMaterial({ color: 0xfff5c7, transparent: true })
   );
   const sunHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({
@@ -1174,14 +1319,22 @@ export function buildPlanet(scene, styleManager, lights) {
   return {
     planetMesh,
     waterMesh,
+    stepInWater,
     setMagmaGlow(intensity, centerDir = null) {
       waterUniforms.uMagmaGlow.value = intensity;
       if (centerDir) waterUniforms.uMagmaCenter.value.copy(centerDir).normalize();
     },
-    update(dt, elapsed, dayCycleT, onMeteorSpawn = null) {
+    update(dt, elapsed, dayCycleT, onMeteorSpawn = null, rain = 0) {
       starPoints.rotation.y = elapsed * 0.004;
 
       const p = sampleDayPalette(dayCycleT);
+      const painted = styleManager.mode === 'paint';
+      if (painted) applyPrintPalette(p, dayCycleT, rain);
+      halo.visible = !painted;
+      sunOrb.visible = !painted || rain < .998;
+      sunHalo.material.opacity = .92 * (painted ? 1-rain : 1);
+      sunDisc.material.opacity = painted ? 1-rain : 1;
+      moonSprite.material.opacity = painted ? .98*(1-rain) : .98;
       skyUniforms.uTop.value.copy(p.top);
       skyUniforms.uMid.value.copy(p.mid);
       skyUniforms.uHorizon.value.copy(p.horizon);
@@ -1217,6 +1370,12 @@ export function buildPlanet(scene, styleManager, lights) {
       waterUniforms.uNightFactor.value = p.nightFactor;
 
       const isNight = sinA < -0.12;
+      if (painted) {
+        // Fade out the key before swapping opposite sun/moon directions.
+        const fade = THREE.MathUtils.smoothstep(Math.abs(sinA+.12), 0, .095);
+        p.hemiInt += (1-fade)*.31;
+        p.sunInt *= fade;
+      }
       const keyDir = isNight ? moonOrb.position.clone().normalize() : sunDir;
       waterUniforms.uLightDir.value.copy(keyDir);
 
