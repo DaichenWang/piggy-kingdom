@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=65';
+import { createGlowSpriteTexture } from './textures.js?v=66';
 import {
   ANCHORS,
   WATER_R,
@@ -8,10 +8,10 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=65';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=65';
-import { createMouseChef, createNaiwa } from './characters.js?v=65';
-import { instantiateBlenderAsset } from './modelLoader.js?v=65';
+} from './planet.js?v=66';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=66';
+import { createMouseChef, createNaiwa } from './characters.js?v=66';
+import { instantiateBlenderAsset } from './modelLoader.js?v=66';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -638,8 +638,8 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       pos: dir.clone().multiplyScalar(getTerrainRadius(dir) + 0.8),
       promptZh: '点亮学者书斋星仪',
       titleZh: '学者书斋 · 黄金星仪',
-      toastZh: '黄金星仪缓缓旋转，泛黄的手稿飞上天空。猪猪国王推了推黑框眼镜，在典籍里记下新的星辰轨迹。',
-      dialogue: { speaker: '猪猪国王', text: '“记录完成了！今晚的风向和星图，正好印证了古书第三章的猜想。”' },
+      toastZh: '黄金星仪缓缓旋转，泛黄的手稿飞上天空。猪猪国王推了推黑框眼镜，在代表著作《猪猪国早餐选择之我见》的扉页旁记下新的晨光灵感。',
+      dialogue: { speaker: '猪猪国王', text: '“记录完成了！今晚的风向与晨露规律，正好印证了拙作《猪猪国早餐选择之我见》第三章的推论！”' },
       activated: false,
       trigger() {
         activated = true;

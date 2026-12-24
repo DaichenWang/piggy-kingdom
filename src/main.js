@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=65';
+import { StyleManager } from './textures.js?v=66';
 import {
   ANCHORS,
   WATER_R,
@@ -11,22 +11,22 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=65';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=65';
-import { preloadBlenderAssets } from './modelLoader.js?v=65';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=65';
-import { buildWorldObjects } from './worldObjects.js?v=65';
-import { buildSkyCapsuleTrain } from './train.js?v=65';
-import { buildWorldCats } from './worldCats.js?v=65';
-import { buildBrushlandGrass } from './grass.js?v=65';
-import { buildSkyCatEvent } from './skyCat.js?v=65';
-import { buildWhirlwindEvent } from './whirlwind.js?v=65';
-import { buildFlightGadgetSystem } from './flightGadgets.js?v=65';
-import { buildWeatherSystem } from './weather.js?v=65';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=65';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=65';
-import { DailyDialogueManager } from './dialogues.js?v=65';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=65';
+} from './planet.js?v=66';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=66';
+import { preloadBlenderAssets } from './modelLoader.js?v=66';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=66';
+import { buildWorldObjects } from './worldObjects.js?v=66';
+import { buildSkyCapsuleTrain } from './train.js?v=66';
+import { buildWorldCats } from './worldCats.js?v=66';
+import { buildBrushlandGrass } from './grass.js?v=66';
+import { buildSkyCatEvent } from './skyCat.js?v=66';
+import { buildWhirlwindEvent } from './whirlwind.js?v=66';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=66';
+import { buildWeatherSystem } from './weather.js?v=66';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=66';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=66';
+import { DailyDialogueManager } from './dialogues.js?v=66';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=66';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -2000,10 +2000,10 @@ function selectCharacter(targetId, announce = true) {
     if (announce && !isWardrobeOpen) {
       clearDialogueQueue();
       const queenSwitchLines = [
-        '“按 1 切换回来啦！让我翻开笔记看看下一处奇观在哪儿。”',
+        '“按 1 切换回来啦！让我翻开《猪猪国早餐选择之我见》看看下一处灵感在哪儿。”',
         '“推一推黑框眼镜，接下来由猪猪国王带路去发现温柔的小风景吧～”',
         '“星空斗篷迎风飘起来啦！走，去看看玫瑰花和小猫们在干嘛。”',
-        '“交给我领路吧将军，今天也沿着慢悠悠的节奏探索猪猪国～”',
+        '“交给我领路吧将军，边散步边给《猪猪国早餐选择之我见》收集修订素材～”',
       ];
       const generalSwitchLines = [
         '“按 2 交给我来开路，陛下请跟在我身后！”',
