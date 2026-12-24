@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=67';
+import { createGlowSpriteTexture } from './textures.js?v=68';
 import {
   ANCHORS,
   WATER_R,
@@ -8,10 +8,10 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=67';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=67';
-import { createMouseChef, createNaiwa } from './characters.js?v=67';
-import { instantiateBlenderAsset } from './modelLoader.js?v=67';
+} from './planet.js?v=68';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=68';
+import { createMouseChef, createNaiwa } from './characters.js?v=68';
+import { instantiateBlenderAsset } from './modelLoader.js?v=68';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -1438,8 +1438,8 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       new THREE.Group();
     const bell = g.getObjectByName('Pavilion_Bell') || new THREE.Group();
 
-    glowMgr.addHalo(g, new THREE.Vector3(0, 1.68, 0), 3.8, { maxOpacity: 0.86 });
-    glowMgr.addNightLight(g, new THREE.Vector3(0, 1.8, 0), 0xffcf78, 3.0, 16);
+    glowMgr.addHalo(g, new THREE.Vector3(0, 3.12, 0), 4.6, { maxOpacity: 0.88 });
+    glowMgr.addNightLight(g, new THREE.Vector3(0, 3.3, 0), 0xffcf78, 3.4, 18);
 
     const rings = [];
     for (let i = 0; i < 3; i++) {
@@ -1459,26 +1459,37 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       rings.push({ mesh: ring, phase: i / 3 });
     }
 
+    // Connect Starlight Lake island to the west lakeside shore with a WIDE, 100% walkable arched footbridge
+    // meeting the front stone apron of the renovated lofty hexagonal pavilion (ZERO piercing into pavilion center!).
+    const shoreStepDir = dir.clone().add(new THREE.Vector3(-0.225, 0.02, -0.06)).normalize();
+    const rawToShore = shoreStepDir.clone().sub(dir).normalize();
+    const toShoreAtIsland = rawToShore
+      .clone()
+      .sub(dir.clone().multiplyScalar(rawToShore.dot(dir)))
+      .normalize();
+
+    // Orient pavilion so its open front entrance (+Z in Three.js) faces directly toward the incoming lake footbridge!
     placeOnSphere(g, dir, 0.02, 0, true);
+    const localUp = dir.clone().normalize();
+    const localFwd = toShoreAtIsland.clone().normalize();
+    const localRight = new THREE.Vector3().crossVectors(localUp, localFwd).normalize();
+    const pavBasis = new THREE.Matrix4().makeBasis(localRight, localUp, localFwd);
+    g.quaternion.setFromRotationMatrix(pavBasis);
     scene.add(g);
 
-    // Connect Starlight Lake island to the west lakeside shore with a WIDE, 100% walkable arched footbridge!
-    // Strictly orthogonalized acrossDir + generous 7.8m span guarantees ZERO water gap at either shore!
-    const shoreStepDir = dir.clone().add(new THREE.Vector3(-0.20, 0.02, -0.055)).normalize();
-    const lakeBridgeDir = dir.clone().lerp(shoreStepDir, 0.48).normalize();
-    const rawToShore = shoreStepDir.clone().sub(dir).normalize();
+    const lakeBridgeDir = dir.clone().lerp(shoreStepDir, 0.65).normalize();
     const toShore = rawToShore
       .clone()
       .sub(lakeBridgeDir.clone().multiplyScalar(rawToShore.dot(lakeBridgeDir)))
       .normalize();
-    const lakeLen = 7.8;
-    const lakeArch = 0.72;
+    const lakeLen = 5.9;
+    const lakeArch = 0.62;
     const lakeBanks = measureBridgeBanks(lakeBridgeDir, toShore, lakeLen);
     const lakeBridge = makeAdaptiveArchedBridge(
       styleManager,
       glowMgr,
       lakeLen,
-      1.75,
+      1.85,
       lakeBanks.leftH,
       lakeBanks.rightH,
       lakeArch,
@@ -1489,23 +1500,21 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     riverBridges.push({
       dir: lakeBridgeDir,
       acrossDir: toShore,
-      halfLen: lakeLen * 0.56,
-      halfWidth: 1.25,
+      halfLen: lakeLen * 0.58,
+      halfWidth: 1.32,
       leftH: lakeBanks.leftH,
       rightH: lakeBanks.rightH,
       archRise: lakeArch,
     });
-    // Add subtle corner pillar colliders around the open pavilion so piggies can walk inside without clipping posts!
-    const pavRef = Math.abs(dir.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
-    const pavT1 = new THREE.Vector3().crossVectors(dir, pavRef).normalize();
-    const pavT2 = new THREE.Vector3().crossVectors(dir, pavT1).normalize();
-    for (const [sx, sz] of [[-1.32, -1.32], [1.32, -1.32], [-1.32, 1.32], [1.32, 1.32]]) {
+    // Add 6 snug hexagonal pillar colliders at r = 1.78m so piggies can stroll freely inside the spacious pavilion!
+    for (let pi = 0; pi < 6; pi++) {
+      const pa = (pi / 6) * Math.PI * 2 + Math.PI / 6;
       const pDir = dir
         .clone()
-        .addScaledVector(pavT1, sx / WATER_R)
-        .addScaledVector(pavT2, sz / WATER_R)
+        .addScaledVector(localRight, (Math.cos(pa) * 1.78) / WATER_R)
+        .addScaledVector(localFwd, (-Math.sin(pa) * 1.78) / WATER_R)
         .normalize();
-      addCollider(pDir, 0.24);
+      addCollider(pDir, 0.22);
     }
 
     let activated = false;
