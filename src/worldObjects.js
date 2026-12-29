@@ -1,7 +1,7 @@
-import { buildYasur } from './yasur.js?v=72';
-import { makeLiberty } from './liberty.js?v=72';
+
+import { makeLiberty } from './liberty.js?v=73';
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=72';
+import { createGlowSpriteTexture } from './textures.js?v=73';
 import {
   ANCHORS,
   WATER_R,
@@ -10,10 +10,10 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=72';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=72';
-import { createMouseChef, createNaiwa } from './characters.js?v=72';
-import { instantiateBlenderAsset } from './modelLoader.js?v=72';
+} from './planet.js?v=73';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=73';
+import { createMouseChef, createNaiwa } from './characters.js?v=73';
+import { instantiateBlenderAsset } from './modelLoader.js?v=73';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -1868,7 +1868,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     const dir = new THREE.Vector3(Math.cos(theta) * radAtY, y, Math.sin(theta) * radAtY).normalize();
 
     const s = sampleTerrain(dir);
-    if (s.volcanic?.mask > .12) continue;
+    if (s.airfield?.mask > .12) continue;
     if (s.radius < WATER_R + 0.30) continue;
     // Never place trees or shrubs on dirt roads, house courtyards, OR near the 360° Sky Capsule viaduct!
     if (getPathFactor(dir) > 0.14) continue;
@@ -2050,17 +2050,9 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     cloudOrbitGroup.add(cg);
   }
   scene.add(cloudOrbitGroup);
-  const yasur = buildYasur(scene, glowMgr, PLANET_BASE_R);
-  addCollider(yasur.dir, 3.72, 'yasur_crater');
-  const cloudDir = new THREE.Vector3();
-
   animated.push((dt) => {
     cloudOrbitGroup.rotation.y += dt * 0.015;
     cloudOrbitGroup.rotation.z += dt * 0.005;
-    for (const cloud of cloudOrbitGroup.children) {
-      cloudDir.copy(cloud.position).normalize().applyQuaternion(cloudOrbitGroup.quaternion);
-      cloud.visible = cloudDir.dot(yasur.dir) < .953;
-    }
   });
 
   // =========================================================================
@@ -2365,11 +2357,11 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     steamingEvent,
     piggyStoneDir,
     liberty,
-    yasur,
+
     naiwaInfo,
     update(dt, elapsed, nightFactor = 0) {
       for (const fn of animated) fn(dt, elapsed);
-      yasur.update(dt, elapsed, nightFactor);
+
       glowMgr.update(elapsed, nightFactor);
 
       // Daytime butterflies flutter softly in sunlight (zero per-frame terrain queries for 60fps!)

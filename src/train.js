@@ -1,15 +1,15 @@
-import { installWash } from './lighting.js?v=72';
+import { installWash } from './lighting.js?v=73';
 import * as THREE from '../vendor/three.module.min.js';
 import {
   WATER_R,
   PLANET_BASE_R,
   sampleTerrain,
   getTerrainRadius,
-} from './planet.js?v=72';
-import { createGlowSpriteTexture } from './textures.js?v=72';
-import { registerClearing } from './paths.js?v=72';
-import { createTicketPiggy } from './characters.js?v=72';
-import { instantiateBlenderAsset } from './modelLoader.js?v=72';
+} from './planet.js?v=73';
+import { createGlowSpriteTexture } from './textures.js?v=73';
+import { registerClearing } from './paths.js?v=73';
+import { createTicketPiggy } from './characters.js?v=73';
+import { instantiateBlenderAsset } from './modelLoader.js?v=73';
 
 /**
  * 360° Elevated Busan Haeundae Sky Capsule Train (釜山海云台天空胶囊小火车)

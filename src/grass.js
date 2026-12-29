@@ -1,9 +1,9 @@
-import { wash, washGLSL } from './lighting.js?v=72';
+import { wash, washGLSL } from './lighting.js?v=73';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
-import { ANCHORS, WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=72';
-import { getPathFactor, isInsideHouseFloor } from './paths.js?v=72';
-import { createPainterlyGrassBladeTexture } from './textures.js?v=72';
+import { ANCHORS, WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=73';
+import { getPathFactor, isInsideHouseFloor } from './paths.js?v=73';
+import { createPainterlyGrassBladeTexture } from './textures.js?v=73';
 
 /**
  * Blender 5.3.1 × Brushland × Studio Ghibli Velvety Meadow Grass Sea!
@@ -262,7 +262,7 @@ export function buildBrushlandGrass(scene) {
 
     // Stay strictly out of water, off bare snow peaks, and off house interiors!
     if (s.radius < WATER_R + .105 || dir.distanceTo(ANCHORS.starlightLake) < .103) continue;
-    if (s.volcanic?.mask > .22) continue;
+    if (s.airfield?.mask > .22) continue;
     if (s.snowFactor > 0.26) continue;
     if (s.elev > 3.6) continue;
     if (isInsideHouseFloor(dir)) continue;

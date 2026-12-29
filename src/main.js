@@ -1,6 +1,8 @@
-import { updateWash } from './lighting.js?v=72';
+import {pacific} from './pacific.js';
+import {hub, atHub} from './airfield.js';
+import { updateWash } from './lighting.js?v=73';
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=72';
+import { StyleManager } from './textures.js?v=73';
 import {
   ANCHORS,
   WATER_R,
@@ -12,22 +14,22 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=72';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=72';
-import { preloadBlenderAssets } from './modelLoader.js?v=72';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=72';
-import { buildWorldObjects } from './worldObjects.js?v=72';
-import { buildSkyCapsuleTrain } from './train.js?v=72';
-import { buildWorldCats } from './worldCats.js?v=72';
-import { buildBrushlandGrass } from './grass.js?v=72';
-import { buildSkyCatEvent } from './skyCat.js?v=72';
-import { buildWhirlwindEvent } from './whirlwind.js?v=72';
-import { buildFlightGadgetSystem } from './flightGadgets.js?v=72';
-import { buildWeatherSystem } from './weather.js?v=72';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=72';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=72';
-import { DailyDialogueManager, TRAVEL_MEMORIES } from './dialogues.js?v=72';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=72';
+} from './planet.js?v=73';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=73';
+import { preloadBlenderAssets } from './modelLoader.js?v=73';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=73';
+import { buildWorldObjects } from './worldObjects.js?v=73';
+import { buildSkyCapsuleTrain } from './train.js?v=73';
+import { buildWorldCats } from './worldCats.js?v=73';
+import { buildBrushlandGrass } from './grass.js?v=73';
+import { buildSkyCatEvent } from './skyCat.js?v=73';
+import { buildWhirlwindEvent } from './whirlwind.js?v=73';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=73';
+import { buildWeatherSystem } from './weather.js?v=73';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=73';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=73';
+import { DailyDialogueManager, TRAVEL_MEMORIES } from './dialogues.js?v=73';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=73';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -326,7 +328,6 @@ function getWalkableRadius(dir) {
 
 // Land-only destinations for teleport, flight landing and planned tours.
 function isDryOrBridge(dir) {
-  if (dir.distanceTo(world.yasur.dir) < .09) return false;
   const info = getWalkableRadius(dir);
   return info.onBridge || info.onWoodFloor || info.r >= WATER_R + .06;
 }
@@ -906,7 +907,7 @@ const minimap = minimapCanvas
         { kind: 'obs', dir: world.wonders[0].dir, accent: '#7b87d6' },
         { kind: 'tower', dir: ANCHORS.guardianPass, accent: '#e3905c' },
         { kind: 'lake', dir: ANCHORS.starlightLake, accent: '#58b7cc' },
-        { kind: 'yasur', dir: world.yasur.dir, accent: '#a94b37' },
+        { kind: 'airport', dir: hub, accent: '#185662' },
         { kind: 'liberty', dir: world.liberty.dir, accent: '#378d80' },
         { kind: 'rose', dir: new THREE.Vector3(0.06, 0.992, 0.11).normalize(), accent: '#e87893' },
       ],
@@ -949,10 +950,7 @@ let toastTimer = null;
 let dialogueQueueTimers = [];
 let isDialoguePlaying = false;
 // Local discovery cards leave the four regional dialogue pools unchanged.
-const yasurCard = {
-  id: 'yasur', num: '🌋', en: 'MOUNT YASUR', zh: '亚苏尔火山',
-  caption: '瓦努阿图 · 塔纳岛。暮色落在灰坡上，山口又亮起一簇橘红的星星。',
-};
+
 let currentBiomeId = '';
 let nearestWonder = null;
 let nearCookedMeatDock = false;
@@ -1455,9 +1453,6 @@ function playDailyScript(script) {
   const lineDuration = 4200;
   script.lines.forEach((line, idx) => {
     const tId = setTimeout(() => {
-      if (playingMemory === 'yasur' && (idx === 0 || idx === script.lines.length - 1)) {
-        world.yasur.erupt(clock.elapsedTime);
-      }
       showDialogue(line.speaker, line.text, lineDuration - 250);
     }, idx * lineDuration);
     dialogueQueueTimers.push(tId);
@@ -1521,13 +1516,20 @@ function playMemory(id) {
 }
 
 function visitMemory(id) {
+  if (id === 'airport') {
+    if (!whirlwind.isActive) setActionMode('manual', false);
+    teleportToDir(atHub(-2.3,3.3), atHub(-2.3,0), null);
+    if (!whirlwind.isActive) {framedMemory='airport';
+      companionChar.dir.copy(atHub(-.8,3.4));companionChar.forward.copy(activeChar.forward);}
+    return;
+  }
   const { view, dir } = world[id];
   teleportToDir(view, dir, null);
   if (whirlwind.isActive) return;
   // Leave a gap between the two silhouettes and keep the plinth visible.
   const side = new THREE.Vector3().crossVectors(view, dir).normalize();
   for (const sign of [1, -1]) {
-    const spot = view.clone().addScaledVector(side, sign * (id === 'yasur' ? 1.2 : 1.96) / WATER_R).normalize();
+    const spot = view.clone().addScaledVector(side, sign * 1.96 / WATER_R).normalize();
     if (isDryOrBridge(spot) && getObstacleClearance(spot, activeChar.dir) > .1) {
       companionChar.dir.copy(spot);
       companionChar.forward.copy(dir).sub(spot).normalize();
@@ -1584,11 +1586,11 @@ function buildWorldMapDestinations() {
       go: () => visitMemory('liberty'),
     },
     {
-      icon: '🌋',
-      name: '瓦努阿图 · 亚苏尔火山',
-      dir: world.yasur.dir,
-      desc: '从银带主桥东侧登上火山口，等一场橘红的星雨。',
-      go: () => visitMemory('yasur'),
+      icon: '✈️',
+      name: '猪猪国国际机场',
+      dir: hub,
+      desc: '找售票员猪猪验票，乘双水獭小飞机去瓦努阿图 · 塔那岛。',
+      go: () => visitMemory('airport'),
     },
     ...world.wonders.map((w) => ({
       icon:
@@ -1698,7 +1700,7 @@ function renderGuideList() {
 
   for (const [id, icon, name] of [
     ['liberty', '🗽', '猪猪自由女神像'],
-    ['yasur', '🌋', '瓦努阿图 · 亚苏尔火山'],
+    ['airport', '✈️', '猪猪国国际机场 · 塔那岛航线'],
   ]) {
     const item = document.createElement('button');
     item.className = 'guide-item';
@@ -2388,7 +2390,12 @@ elInteract.addEventListener('click', () => {
   if (elInteract.classList.contains('visible') && !isOverview && !isZenIdle) triggerNearestWonder();
 });
 
+function atDesk() {
+  return isStarted && !skyTrain.isRiding && !whirlwind.isActive && !flightGadgets.isFlying &&
+    activeChar.dir.distanceTo(atHub(-2.3,1.1)) < .115;
+}
 function triggerNearestWonder() {
+  if(atDesk()){air.checkIn();return;}
   // If currently riding the Busan Sky Capsule Train, E disembarks cleanly!
   if (skyTrain.isRiding) {
     toggleTrainRide();
@@ -3561,12 +3568,12 @@ function updateCamera(dt, elapsed) {
   }
 
   const desiredLook = charPos.clone().addScaledVector(up, framedMemory === 'liberty' ? 3.1 : 1.45);
-
-  if (framedMemory === 'yasur') {
-    const summit = world.yasur.root;
-    summit.localToWorld(portrait ? desiredPos.set(2.7, 24.5, 18.2) : desiredPos.set(5.1, 21.8, 13.7));
-    summit.localToWorld(desiredLook.set(-.55, 14.1, 1.1));
+  if (framedMemory === 'airport') {
+    desiredPos.copy(air.point(portrait?3:6.9,portrait?11:7.2,portrait?40:16.1));
+    desiredLook.copy(air.point(.06,2.19,.5));
   }
+
+
   const smooth = Math.min(1, dt * 7.2);
   camPosSmooth.lerp(desiredPos, smooth);
   const smoothDir = camPosSmooth.clone().normalize();
@@ -3595,8 +3602,7 @@ function updateDayNightAndBiome(dt) {
     btnTime.title = `当前：${tInfo.label} ${tInfo.timeStr}（点击切换昼夜时段 / T）`;
   }
 
-  const biome = activeChar.dir.distanceTo(world.yasur.dir) < .31
-    ? yasurCard : getBiomeAt(activeChar.dir);
+  const biome = activeChar.dir.distanceTo(hub)<.29 ? {id:'airport',num:'✈',zh:'猪猪国国际机场',en:'PIGGY INTERNATIONAL',caption:'从南半球的草坡起飞，越过云海，去塔那岛看火山。'} : getBiomeAt(activeChar.dir);
   if (biome.id !== currentBiomeId) {
     if (currentBiomeId === '') {
       currentBiomeId = biome.id;
@@ -3683,7 +3689,7 @@ function updateDayNightAndBiome(dt) {
 
   nearbyMemory = null;
   if (!skyTrain.isRiding && !flightGadgets.isFlying && !whirlwind.isActive) {
-    if (activeChar.dir.distanceTo(world.yasur.dir) < .16) nearbyMemory = 'yasur';
+
     if (activeChar.dir.distanceTo(world.liberty.dir) < .194) nearbyMemory = 'liberty';
   }
   nearestMeadowCat = !skyTrain.isRiding ? worldCats.getNearestCat(activeChar.dir, 0.13) : null;
@@ -3691,7 +3697,11 @@ function updateDayNightAndBiome(dt) {
   // Walking right up to the cat still offers its own interaction.
   if (!framedMemory && nearestMeadowCat && activeChar.dir.distanceTo(nearestMeadowCat.dir) < .05) nearbyMemory = null;
 
-  if (skyTrain.isRiding && !isOverview && isStarted && !isZenIdle) {
+  elInteract.classList.toggle("air-prompt",atDesk());
+  if(atDesk() && !isOverview && !isZenIdle) {
+    elInteractText.textContent='售票员猪猪 · 飞往瓦努阿图';
+    elInteract.classList.add('visible');
+  } else if (skyTrain.isRiding && !isOverview && isStarted && !isZenIdle) {
     elInteractText.textContent = '下车离开天空胶囊小火车（也可按 Space / B）';
     elInteract.classList.add('visible');
   } else if (nearTrainStation && !isOverview && isStarted && !isZenIdle && actionMode === 'manual') {
@@ -3705,7 +3715,7 @@ function updateDayNightAndBiome(dt) {
     elInteract.classList.add('visible');
   } else if (nearbyMemory && !isOverview && isStarted && !isZenIdle && actionMode === 'manual') {
     elInteractText.textContent = window.innerWidth <= 600
-      ? (nearbyMemory === 'yasur' ? '海岛回忆' : '纽约回忆')
+      ? '纽约回忆'
       : '回忆「' + TRAVEL_MEMORIES[nearbyMemory].title + '」';
     elInteract.classList.add('visible');
   } else if (nearestMeadowCat && !isOverview && isStarted && !isZenIdle && actionMode === 'manual') {
@@ -3804,11 +3814,15 @@ function updateOverheadBubbles() {
   }
 }
 
+const air = await pacific({scene,renderer,camera,styleManager,world,queenModel,generalModel,
+  leave:()=>{exitPointerLockSafe();clearAllKeys();clearDialogueQueue();audio.setRainWeather(0);},
+  home:()=>{clearAllKeys();visitMemory('airport');},audio});
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
 
+  if(air.frame(dt,elapsed)) return;
   updateActiveMovement(dt);
   updateCompanionAI(dt);
 
@@ -3816,7 +3830,7 @@ function animate() {
   skyTrain.update(dt, elapsed, dayLight.nightFactor, isStarted ? activeChar.dir : null);
 
   // Update Bamboo Copter & Jetpack flight altitude, trails, safe landing & Idle Roam spontaneous flying!
-  const wasFlying = flightGadgets.isFlying;
+
   const canAutoFly =
     isStarted && !playingMemory &&
     !skyTrain.isRiding &&
@@ -3834,9 +3848,7 @@ function animate() {
     ascendHeld: !!keys['Space'],
     findSafeDryLandFn: findNearestSafeDryLand,
   });
-  if (wasFlying && !flightGadgets.isFlying && companionChar.dir.distanceTo(world.yasur.dir) < .09) {
-    companionChar.dir.copy(findNearestSafeDryLand(companionChar.dir));
-  }
+
 
   if (skyTrain.isRiding) {
     queenState.waterDepth = generalState.waterDepth = 0;

@@ -1,0 +1,30 @@
+body.airborne > :not(#game-canvas):not(#pacific){display:none!important}
+#pacific{position:fixed;inset:0;z-index:99999;user-select:none;touch-action:none;color:#fff5d9;font-family:"Noto Serif SC",Georgia,serif}
+#pacific>*{display:none}
+#pacific[data-mode=home]{display:none}
+#pacific[data-mode=pass]{background:#10273c66;display:grid;place-items:center}
+#pacific button{background:#193d4cee;color:#fff5d9;border:1px solid #f4cd87aa;padding:11px 18px;border-radius:24px;font:bold 14px inherit;cursor:pointer;pointer-events:auto}
+#pacific button:hover{background:#277271}
+#pacific[data-mode=pass] #pass{display:block;width:min(390px,82vw);max-height:80vh;overflow:auto;background:#fff4d9;color:#233f4b;border-radius:17px;padding:24px;position:relative;box-shadow:0 14px 52px #14223361,inset 0 0 0 5px #f4dfb6;text-align:left}
+#pass h2{font-size:clamp(20px,5vw,30px);margin:18px 0 5px}
+#pass small,#pass .route{font-weight:bold;letter-spacing:2px;color:#ad523a}
+#pass .details{font-size:14px;margin:15px 0;border-bottom:2px dashed #c9af80;padding-bottom:19px}
+#pass p{line-height:1.75;min-height:55px;font-size:15px}
+#pass #cancelAir{position:absolute;top:13px;right:13px;padding:4px 10px}
+#pass #board{width:100%;font-size:16px}
+#pass .stamp{display:none}
+#pass.checked .stamp{display:block;position:absolute;right:21px;top:72px;color:#ab392d;border:3px double currentColor;transform:rotate(-13deg);padding:6px;background:#fff5dc}
+#pacific[data-mode=island] :is(#airTop,#islandAction,#islandNav,#stick,#islandLine:not(:empty)),#pacific[data-mode=flight] :is(#airTop,#skipAir,#fadeAir){display:block;position:absolute}
+#airTop,#islandLine{left:50%;transform:translateX(-50%);top:20px;padding:10px 20px;background:#1d3545cc;border-radius:22px;font-size:15px;white-space:nowrap}
+#islandLine{top:auto;bottom:19%;white-space:normal;width:max-content;max-width:75%;background:#fff1d5;color:#523d39}
+#islandNav{right:16px;top:20px}
+#islandNav button{padding:9px 13px;font-size:13px}
+#islandAction,#skipAir{right:24px;bottom:32px}
+#fadeAir{inset:0;background:#fff4de;pointer-events:none}
+#stick{width:98px;height:98px;border:1px solid #fff9;background:#ffffff25;border-radius:50%;bottom:25px;left:26px}
+#stick i{position:absolute;inset:26px;border-radius:50%;background:#fff1c7cf;box-shadow:0 3px 15px #20394355}
+@media(max-width:1050px){#islandNav{top:69px;left:0;right:0;text-align:center}#islandLine{bottom:30%}#airTop{font-size:13px}#islandNav button{padding:8px 10px}}
+#later{font-size:12px;color:#836047;margin:4px 0 14px}
+@media(max-width:480px){#islandNav button{padding:7px;font-size:12px}#pass .stamp{font-size:12px}#pacific[data-mode=pass] #pass{padding:20px}}
+#pacific.orbit :is(#islandLine,#stick,#islandAction){display:none!important}
+@media(max-width:600px){#interact-prompt.air-prompt{position:fixed;bottom:170px;right:14px}#islandNav button{font-size:11px;padding:7px 6px}}

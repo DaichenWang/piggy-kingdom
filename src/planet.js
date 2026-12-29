@@ -1,14 +1,14 @@
-import { yasurProfile, paintYasur, lightCrater } from './yasur.js?v=72';
-import { dressBanks } from './riverbank.js?v=72';
+import {pad} from './airfield.js';
+import { dressBanks } from './riverbank.js?v=73';
 import { mergeVertices } from '../vendor/BufferGeometryUtils.js';
-import { wash, washGLSL } from './lighting.js?v=72';
+import { wash, washGLSL } from './lighting.js?v=73';
 import * as THREE from '../vendor/three.module.min.js';
 import {
   createGlowSpriteTexture,
   createCrescentMoonTexture,
   createGoldenStarSpriteTexture,
-} from './textures.js?v=72';
-import { getPathFactor } from './paths.js?v=72';
+} from './textures.js?v=73';
+import { getPathFactor } from './paths.js?v=73';
 
 /**
  * Indie-Studio Spherical Planet Terrain, Natural Meandering River,
@@ -251,17 +251,17 @@ export function sampleTerrain(dir) {
     elev += margin * floodplainMask * islandSafe * (.062 * cove - .39 * h);
   }
 
-  const volcanic = yasurProfile(dir, PLANET_BASE_R);
-  if (volcanic) elev = THREE.MathUtils.lerp(elev, volcanic.height, volcanic.mask);
+  const airfield = pad(dir);
+  if (airfield) elev += (airfield.r - PLANET_BASE_R - elev) * airfield.mask;
   const radius = PLANET_BASE_R + elev;
 
   const snowZone = 1 - smoothstep(0.24, 0.62, minSnowDist);
-  const snowFactor = volcanic ? 0 : smoothstep(2.25, 3.25, elev) * Math.max(snowZone, 0.55);
+  const snowFactor = airfield ? 0 : smoothstep(2.25, 3.25, elev) * Math.max(snowZone, 0.55);
 
   return {
     radius,
     elev,
-    volcanic,
+    airfield,
     snowFactor,
     riverFactor,
     lakeFactor,
@@ -979,7 +979,7 @@ export function buildPlanet(scene, styleManager, lights) {
       c.lerp(colRiverBed, smoothstep(.025,.4,-bankDist)*.88);
     }
 
-    if (s.volcanic) paintYasur(c, s.volcanic);
+
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -1001,7 +1001,7 @@ export function buildPlanet(scene, styleManager, lights) {
     rimColor: 0xfff8e8,
   });
 
-  for (const mat of [toonMat, stdMat]) lightCrater(mat, PLANET_BASE_R);
+
   const planetMesh = new THREE.Mesh(geo, toonMat);
   planetMesh.receiveShadow = true;
   planetMesh.castShadow = true;

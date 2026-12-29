@@ -1,4 +1,4 @@
-import { installWash } from './lighting.js?v=72';
+import { installWash } from './lighting.js?v=73';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
 
