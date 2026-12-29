@@ -1,14 +1,14 @@
 import * as T from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
-import { airport } from './terminal.js?v=75';
-import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=75';
+import { airport } from './terminal.js?v=76';
+import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=76';
 import {
   terrain, walkTerrain, smoothWalkHeight, tanna, distanceToRim,
   sea, isWalkable, getTannaZone, TANNA_AIRPORT, ISLAND_RADIUS, RESORT_ANCHOR, JETTY_SPEC,
-} from './tanna.js?v=75';
-import { TRAVEL_MEMORIES } from './dialogues.js?v=75';
-import { wash } from './lighting.js?v=75';
-import { wrapAngle } from './npcGaze.js?v=75';
+} from './tanna.js?v=76';
+import { TRAVEL_MEMORIES } from './dialogues.js?v=76';
+import { wash } from './lighting.js?v=76';
+import { wrapAngle } from './npcGaze.js?v=76';
 
 const v = (...a) => new T.Vector3(...a);
 const { sin, cos, PI, hypot, max, min, abs } = Math;
@@ -51,7 +51,7 @@ function crossing() {
   return scene;
 }
 
-export async function pacific({ scene, renderer, camera, styleManager, world, queenModel, generalModel, leave, home, audio }) {
+export async function pacific({ scene, renderer, camera, styleManager, world, queenModel, generalModel, camOptics, leave, home, audio }) {
   const assets = (await new GLTFLoader().loadAsync('./assets/models/pacific.glb?v=73')).scene;
   const hub = airport(scene, assets, styleManager, world);
   let isle, field, space, ship;
@@ -75,6 +75,7 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
     <button id="beach">黑沙海岸</button>
     <button id="resort">海滨酒店</button>
     <button id="back">白草机场</button>
+    <button id="islandCam" title="SEASON 季节胶片相机 (C)">📷 相机</button>
   </div>
   <div id="stick"><i></i></div><div id="islandLine"></div><button id="islandAction"></button><div id="fadeAir"></div>`;
 
@@ -138,7 +139,7 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
 
   function ensureIslandAssets() {
     if (!isle) {
-      isle = tanna();
+      isle = tanna(styleManager, renderer);
       field = airport(isle.scene, assets, styleManager, null, TANNA_AIRPORT);
       space = crossing();
       ship = hub.plane.clone();
@@ -312,11 +313,12 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
   }
 
   // Updated navigation teleport points for the expanded Tanna Island!
-  $('#crater').onclick = () => { place(-2.05, -3.65, -.34, .88); isle.volcano.erupt(clock); };
+  $('#crater').onclick = () => { place(-2.05, -3.65, -.34, .88); isle.volcano.erupt(clock); camOptics?.impulse(0.08); };
   $('#plains').onclick = () => place(15.2, -5.2, 1.18, .26);
   $('#beach').onclick = () => place(21.4, 4.4, .42, .34);
   $('#resort').onclick = () => place(-12.4, 10.2, 1.38, .34);
   $('#back').onclick = () => place(TANNA_AIRPORT.x - 1.75, TANNA_AIRPORT.z + 2.45, 0, .42);
+  $('#islandCam').onclick = () => camOptics?.togglePhotoMode();
 
   function arrive() {
     ensureIslandAssets();
@@ -358,7 +360,7 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
   function act() {
     const zZone = getTannaZone(x, z);
     if (zZone === 'gate') checkIn();
-    else if (zZone === 'rim') { memory = clock; memoryKind = 'yasur'; isle.volcano.erupt(clock); }
+    else if (zZone === 'rim') { memory = clock; memoryKind = 'yasur'; isle.volcano.erupt(clock); camOptics?.impulse(0.09); }
     else if (zZone === 'resort' || zZone === 'jetty' || zZone === 'coral_beach') {
       memory = clock;
       memoryKind = 'resort';
@@ -776,6 +778,16 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
       pointCamera(passCamPos, passCamLook, passCamUp);
     }
 
+    if (camOptics) {
+      camOptics.setLetterbox(passPhase === 'boarding');
+      const passFov = passPhase === 'inspect_stamp' ? 42.0 : passPhase === 'boarding' ? 48.0 : 44.5;
+      camOptics.update(cam, dt, {
+        targetFov: passFov,
+        sunDir: returning ? v(-0.80, 0.45, 0.28).normalize() : null,
+        sunStrength: 0.72,
+        time: clock,
+      });
+    }
     renderer.render(returning ? isle.scene : scene, cam);
   }
 
@@ -844,6 +856,15 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
         a.point(RUNWAY_X, py + 1.15, pz + 0.8),
         v(0, 1, 0).applyQuaternion(a.base.quaternion)
       );
+      if (camOptics) {
+        camOptics.setLetterbox(true);
+        camOptics.update(cam, dt, {
+          targetFov: 46 + S(u, 0.2, 0.85) * 6.5,
+          sunDir: away ? v(-0.80, 0.45, 0.28).normalize() : null,
+          sunStrength: 0.95,
+          time: clock,
+        });
+      }
       renderer.render(away ? isle.scene : scene, cam);
     } else if (isLanding) {
       const a = away ? field : hub;
@@ -895,6 +916,15 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
         a.point(RUNWAY_X, py + 1.15, pz + dirSign * 1.4),
         v(0, 1, 0).applyQuaternion(a.base.quaternion)
       );
+      if (camOptics) {
+        camOptics.setLetterbox(true);
+        camOptics.update(cam, dt, {
+          targetFov: 50 - S(u, 0.35, 0.92) * 4.5,
+          sunDir: away ? v(-0.80, 0.45, 0.28).normalize() : null,
+          sunStrength: 0.95,
+          time: clock,
+        });
+      }
       renderer.render(away ? isle.scene : scene, cam);
     } else {
       // Starry South Pacific crossing
@@ -1028,6 +1058,23 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
 
     pointCamera(islandCam, camLookSmooth);
 
+    if (camOptics) {
+      const sprinting = moving && (held.has('ShiftLeft') || held.has('ShiftRight'));
+      camOptics.setContext(
+        () => renderer.render(isle.scene, cam),
+        () => $('#airTop').textContent.replace(/\s+/g, ' ').trim()
+      );
+      camOptics.setLetterbox(false);
+      camOptics.update(cam, dt, {
+        targetFov: sprinting ? 50.2 : 46.0,
+        sunDir: v(-0.80, 0.45, 0.28).normalize(),
+        sunStrength: 0.92,
+        moveSpeed: moving ? (sprinting ? 1.0 : 0.65) : 0,
+        time: clock,
+        enableBob: true,
+      });
+    }
+
     // Dialogue & location HUD
     const lines = memoryKind === 'resort' ? RESORT_LINES : TRAVEL_MEMORIES.yasur.lines;
     const line = memory >= 0 && lines[Math.floor((clock - memory) / 4)];
@@ -1061,7 +1108,12 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
   return {
     point: hub.point,
     checkIn,
-    frame(dt, t, playerWorldPos = null) {
+    frame(dt, t, playerWorldPos = null, nightFactor = 0) {
+      if (hub.plazaLight) {
+        // Warm airport terminal & garden-lamp glow smoothly turns on at dusk/night (or during check-in!)
+        const lampGlow = mode === 'pass' && !returning ? Math.max(0.85, nightFactor) : nightFactor;
+        hub.plazaLight.intensity = S(lampGlow, 0.15, 0.72) * 3.4;
+      }
       if (mode === 'home') {
         const g = hub.clerkGaze.update(dt, hub.clerk.root, playerWorldPos);
         hub.clerk.root.rotation.y = g.bodyYaw;

@@ -1,4 +1,4 @@
-body.airborne > :not(#game-canvas):not(#pacific):not(#perf-badge){display:none!important}
+body.airborne > :not(#game-canvas):not(#pacific):not(#perf-badge):not(#cam-optics):not(#season-cam){display:none!important}
 #pacific{position:fixed;inset:0;z-index:99999;user-select:none;touch-action:none;color:#fff5d9;font-family:"Noto Serif SC",Georgia,serif;pointer-events:none}
 #pacific>*{display:none}
 #pacific[data-mode=home]{display:none}
@@ -48,6 +48,7 @@ body.airborne > :not(#game-canvas):not(#pacific):not(#perf-badge){display:none!i
 #pacific[data-mode=island] :is(#airTop,#islandAction,#islandNav,#stick,#islandLine:not(:empty)),
 #pacific[data-mode=flight] :is(#airTop,#skipAir,#fadeAir){display:block;position:absolute}
 #airTop,#islandLine{left:50%;transform:translateX(-50%);top:18px;padding:9px 18px;background:#1d3545e6;border-radius:22px;font-size:14px;white-space:nowrap}
+@media(min-width:1051px){#pacific[data-mode=island] #airTop{left:18px;transform:none}}
 #islandLine{top:auto;bottom:18%;white-space:normal;width:max-content;max-width:76%;background:#fff1d5f2;color:#523d39;box-shadow:0 8px 26px #1727333a}
 #islandNav{right:14px;top:18px;display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;pointer-events:auto}
 #pacific:not([data-mode=island]) #islandNav{display:none}

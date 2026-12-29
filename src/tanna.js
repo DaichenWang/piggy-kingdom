@@ -1,7 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { eruption, YASUR_Z } from './yasur.js?v=75';
-import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=75';
+import { eruption, YASUR_Z } from './yasur.js?v=76';
+import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=76';
+import { createStorybookEnvMap } from './textures.js?v=76';
 
 const { sin, cos, hypot, atan2, exp, abs, max, min } = Math;
 const { smoothstep: S, lerp } = T.MathUtils;
@@ -241,28 +242,44 @@ function makeResortSign(text, subtext) {
  * - Walkable coral-reef snorkeling jetty with warm lanterns & gently bobbing wooden outrigger boat
  * - Timber boardwalk linking the resort courtyard, bures, pool, beach & White Grass Airport!
  */
-function buildWhiteGrassResort(scene) {
+function buildWhiteGrassResort(scene, styleManager = null) {
   const group = new T.Group();
   group.name = 'WhiteGrassResort';
   scene.add(group);
 
-  const woodDark = new T.MeshLambertMaterial({ color: 0x6b452d });
-  const woodWarm = new T.MeshLambertMaterial({ color: 0x9b6b45 });
-  const woodDeck = new T.MeshLambertMaterial({ color: 0xb78858 });
-  const wallCream = new T.MeshLambertMaterial({ color: 0xf7e7cb });
-  const bambooWall = new T.MeshLambertMaterial({ color: 0xdcc08c });
-  const thatchBase = new T.MeshLambertMaterial({ color: 0xc5954c });
-  const thatchTop = new T.MeshLambertMaterial({ color: 0xdab26b });
-  const stoneDeck = new T.MeshLambertMaterial({ color: 0xdfd3bc });
-  const coralCloth = new T.MeshLambertMaterial({ color: 0xe36c54 });
-  const mintCloth = new T.MeshLambertMaterial({ color: 0x6bb8a4 });
-  const creamCloth = new T.MeshLambertMaterial({ color: 0xfff3d9 });
+  const makePBR = (colorHex, tex, roughness = 0.80, metalness = 0.02, envMapIntensity = 0.55) => {
+    const pbr = styleManager && tex ? styleManager.getPBRSet(tex) : null;
+    return new T.MeshStandardMaterial({
+      color: colorHex,
+      normalMap: pbr ? pbr.normalMap : null,
+      normalScale: pbr ? new T.Vector2(pbr.normalStrength * 0.85, pbr.normalStrength * 0.85) : undefined,
+      roughnessMap: pbr ? pbr.roughnessMap : null,
+      metalnessMap: pbr ? pbr.metalnessMap : null,
+      roughness,
+      metalness,
+      envMapIntensity,
+    });
+  };
+
+  const woodDark = makePBR(0x6e4b36, styleManager?.woodPlankMap, 0.72, 0.02, 0.55);
+  const woodWarm = makePBR(0x9e714c, styleManager?.woodPlankMap, 0.70, 0.02, 0.55);
+  const woodDeck = makePBR(0xba8e60, styleManager?.woodPlankMap, 0.68, 0.02, 0.58);
+  const wallCream = makePBR(0xf6e8cf, styleManager?.plasterStuccoMap, 0.88, 0.0, 0.42);
+  const bambooWall = makePBR(0xdec494, styleManager?.woodPlankMap, 0.78, 0.0, 0.48);
+  const thatchBase = makePBR(0xc89a56, styleManager?.roofShingleMap, 0.92, 0.0, 0.36);
+  const thatchTop = makePBR(0xddb775, styleManager?.roofShingleMap, 0.90, 0.0, 0.38);
+  const stoneDeck = makePBR(0xe1d6c0, styleManager?.stoneMasonryMap, 0.70, 0.03, 0.58);
+  const coralCloth = makePBR(0xdd735e, styleManager?.wovenFabricMap, 0.88, 0.0, 0.40);
+  const mintCloth = makePBR(0x72b3a2, styleManager?.wovenFabricMap, 0.88, 0.0, 0.40);
+  const creamCloth = makePBR(0xfff4dc, styleManager?.wovenFabricMap, 0.86, 0.0, 0.42);
   const glowAmber = new T.MeshBasicMaterial({ color: 0xffe094 });
   const windowGlow = new T.MeshStandardMaterial({
     color: 0xffdf99,
     emissive: 0xffb957,
-    emissiveIntensity: 0.72,
-    roughness: 0.6,
+    emissiveIntensity: 0.78,
+    roughness: 0.20,
+    metalness: 0.10,
+    envMapIntensity: 1.05,
   });
 
   function mesh(geo, mat, px = 0, py = 0, pz = 0, parent = group) {
@@ -405,16 +422,23 @@ function buildWhiteGrassResort(scene) {
     mesh(new T.BoxGeometry(5.8, 0.18, 4.3), stoneDeck, 0, 0.07, 0, pool);
     // Pool coping rim
     mesh(new T.BoxGeometry(4.35, 0.24, 2.95), creamCloth, 0, 0.12, 0, pool);
-    // Animated shimmering turquoise pool water
+    // Animated shimmering turquoise pool water with golden sun reflection glints!
     poolShaderMat = new T.ShaderMaterial({
       uniforms: { time: { value: 0 } },
-      vertexShader: 'varying vec2 uv2; void main(){ uv2 = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float time; varying vec2 uv2;
+      vertexShader: 'varying vec2 uv2; varying vec3 vWPos; void main(){ uv2 = uv; vWPos = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float time; varying vec2 uv2; varying vec3 vWPos;
       void main(){
         float w = sin(uv2.x * 22.0 + time * 2.2) * cos(uv2.y * 16.0 - time * 1.7)
                 + 0.5 * sin((uv2.x + uv2.y) * 30.0 + time * 2.8);
-        vec3 base = mix(vec3(0.14, 0.73, 0.76), vec3(0.32, 0.86, 0.84), smoothstep(-0.8, 1.2, w));
-        base += vec3(0.28, 0.32, 0.28) * smoothstep(1.05, 1.45, w);
+        vec3 n = normalize(vec3(cos(uv2.x * 22.0 + time * 2.2) * 0.14, 1.0, sin(uv2.y * 16.0 - time * 1.7) * 0.14));
+        vec3 eye = normalize(cameraPosition - vWPos);
+        vec3 sunD = normalize(vec3(-0.78, 0.44, 0.26));
+        float fresnel = pow(1.0 - max(0.0, dot(n, eye)), 3.0);
+        float glint = pow(max(0.0, dot(n, normalize(sunD + eye))), 72.0);
+        vec3 base = mix(vec3(0.11, 0.68, 0.74), vec3(0.30, 0.86, 0.84), smoothstep(-0.8, 1.2, w));
+        base += vec3(0.26, 0.30, 0.28) * smoothstep(1.05, 1.45, w);
+        base = mix(base, vec3(0.58, 0.84, 1.0), fresnel * 0.42);
+        base += vec3(1.0, 0.88, 0.62) * glint * 1.35;
         gl_FragColor = vec4(base, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -557,18 +581,33 @@ function buildWhiteGrassResort(scene) {
   };
 }
 
-export function tanna() {
+export function tanna(styleManager = null, renderer = null) {
   const scene = new T.Scene();
-  scene.background = color(0xf8d5b0);
-  scene.fog = new T.FogExp2(0xfbe3cd, .012);
+  scene.background = color(0xf4d4b6);
+  scene.fog = new T.FogExp2(0xf2d6c0, .0115);
 
-  const sun = new T.DirectionalLight(0xffe1bf, 2.15);
-  sun.position.set(-28, 22, 11);
+  if (renderer) {
+    scene.environment = createStorybookEnvMap(renderer, {
+      sunCol: 0xffd598,
+      skyTop: 0x4b74a8,
+      skyMid: 0xb6cadc,
+      warmHorizon: 0xf4caa2,
+      coolGround: 0x413c5e,
+    });
+  }
+
+  // SEASON-inspired South Pacific Golden-Hour Warm Apricot Key vs Luminous Lavender-Periwinkle Fill!
+  const sun = new T.DirectionalLight(0xffcf94, 2.48);
+  sun.position.set(-30, 17, 10);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: .1, far: 96 });
   sun.shadow.mapSize.set(1536, 1536);
   sun.shadow.normalBias = .038;
-  scene.add(sun, new T.HemisphereLight(0xffeee0, 0x9e89aa, 1.65));
+
+  const coolFill = new T.DirectionalLight(0x889ed8, 0.86);
+  coolFill.position.set(26, 15, -14);
+
+  scene.add(sun, coolFill, new T.HemisphereLight(0xa4bae4, 0x4c4266, 0.84));
 
   const sky = new T.Mesh(
     new T.SphereGeometry(185, 40, 24),
@@ -602,7 +641,18 @@ export function tanna() {
   land.setIndex(faces);
   land.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   land.computeVertexNormals();
-  const ground = new T.Mesh(land, new T.MeshLambertMaterial({ vertexColors: true }));
+  const groundPBR = styleManager ? styleManager.getPBRSet(styleManager.grainMap) : null;
+  const groundMat = new T.MeshStandardMaterial({
+    vertexColors: true,
+    normalMap: groundPBR ? groundPBR.normalMap : null,
+    normalScale: groundPBR ? new T.Vector2(0.26, 0.26) : undefined,
+    roughnessMap: groundPBR ? groundPBR.roughnessMap : null,
+    metalnessMap: groundPBR ? groundPBR.metalnessMap : null,
+    roughness: 0.92,
+    metalness: 0.02,
+    envMapIntensity: 0.36,
+  });
+  const ground = new T.Mesh(land, groundMat);
   ground.castShadow = false;
   ground.receiveShadow = true;
   scene.add(ground);
@@ -611,8 +661,8 @@ export function tanna() {
     new T.SphereGeometry(ISLAND_RADIUS, 96, 64),
     new T.ShaderMaterial({
       uniforms: { time: { value: 0 } },
-      vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform float time; varying vec3 v;
+      vertexShader: 'varying vec3 v; varying vec3 vW; void main(){ v=position; vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform float time; varying vec3 v; varying vec3 vW;
       void main(){
         float a = atan(v.z, v.x), r = length(v.xz);
         float ah = atan(sin(a - 1.18), cos(a - 1.18));
@@ -630,7 +680,16 @@ export function tanna() {
         c += .018*k + .28*smoothstep(1.88, 2., k);
         c += .62*(1.-smoothstep(.01, .18, abs(d - 1.1 - .14*k - .15*sin(time))));
         c = mix(vec3(.032,.21,.41), c, smoothstep(14., 26., v.y));
-        c *= .68 + .32*max(0., dot(normalize(v - vec3(0., 8., 0.)), normalize(vec3(-.8, 1., .3))));
+        vec3 n = normalize(v - vec3(0., 8., 0.) + vec3(0.06 * k, 0.0, 0.06 * cos(v.x * 5. + time)));
+        vec3 sunD = normalize(vec3(-.80, .48, .28));
+        vec3 eye = normalize(cameraPosition - vW);
+        float fresnel = pow(1.0 - max(0.0, dot(n, eye)), 3.2);
+        float ndhO = max(0.0, dot(n, normalize(sunD + eye)));
+        // SEASON woodblock-style graphic golden sun ribbon across the waves!
+        float spec = smoothstep(0.955, 0.992, ndhO) * 0.85 + pow(ndhO, 48.0) * 0.45;
+        c *= .64 + .36*max(0., dot(n, sunD));
+        c = mix(c, vec3(0.76, 0.82, 0.95), fresnel * 0.34);
+        c += vec3(1.0, 0.88, 0.64) * spec * 1.15;
         gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
       }`,
@@ -646,7 +705,7 @@ export function tanna() {
   scene.add(ocean);
 
   // Build White Grass Ocean Resort & Coral Beach Pier!
-  const resort = buildWhiteGrassResort(scene);
+  const resort = buildWhiteGrassResort(scene, styleManager);
 
   // Lush tropical vegetation, volcanic stones & storybook ring clouds
   let seed = 257100;
@@ -756,10 +815,25 @@ export function tanna() {
     trunk: new T.CylinderGeometry(.62, 1, 1, 8),
   };
   for (const [type, data] of types) {
-    const m = new T.InstancedMesh(geos[type], new T.MeshLambertMaterial({ side: T.DoubleSide }), data.length);
+    const isCloud = type === 'cloud';
+    const pbrTex = type === 'trunk' ? styleManager?.treeBarkMap : type === 'stone' ? styleManager?.stoneMasonryMap : type === 'leaf' ? styleManager?.foliageMap : null;
+    const pbr = styleManager && pbrTex ? styleManager.getPBRSet(pbrTex) : null;
+    const mat = isCloud
+      ? new T.MeshLambertMaterial({ side: T.DoubleSide })
+      : new T.MeshStandardMaterial({
+          side: T.DoubleSide,
+          normalMap: pbr ? pbr.normalMap : null,
+          normalScale: pbr ? new T.Vector2(pbr.normalStrength * 0.65, pbr.normalStrength * 0.65) : undefined,
+          roughnessMap: pbr ? pbr.roughnessMap : null,
+          metalnessMap: pbr ? pbr.metalnessMap : null,
+          roughness: type === 'leaf' ? 0.74 : type === 'stone' ? 0.82 : 0.90,
+          metalness: type === 'stone' ? 0.03 : 0.0,
+          envMapIntensity: type === 'leaf' ? 0.45 : 0.38,
+        });
+    const m = new T.InstancedMesh(geos[type], mat, data.length);
     data.forEach(([matrix, col], i) => { m.setMatrixAt(i, matrix); m.setColorAt(i, col); });
     m.name = type;
-    m.castShadow = m.receiveShadow = type !== 'cloud';
+    m.castShadow = m.receiveShadow = !isCloud;
     scene.add(m);
   }
 

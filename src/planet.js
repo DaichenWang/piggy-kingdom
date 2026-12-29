@@ -1,14 +1,14 @@
-import {pad} from './airfield.js?v=75';
-import { dressBanks } from './riverbank.js?v=75';
+import {pad} from './airfield.js?v=76';
+import { dressBanks } from './riverbank.js?v=76';
 import { mergeVertices } from '../vendor/BufferGeometryUtils.js';
-import { wash, washGLSL } from './lighting.js?v=75';
+import { wash, washGLSL } from './lighting.js?v=76';
 import * as THREE from '../vendor/three.module.min.js';
 import {
   createGlowSpriteTexture,
   createCrescentMoonTexture,
   createGoldenStarSpriteTexture,
-} from './textures.js?v=75';
-import { getPathFactor } from './paths.js?v=75';
+} from './textures.js?v=76';
+import { getPathFactor } from './paths.js?v=76';
 
 /**
  * Indie-Studio Spherical Planet Terrain, Natural Meandering River,
@@ -438,15 +438,16 @@ const SKY_KEYS = [
 ];
 
 // Time, zenith, sky, horizon, key, sky bounce, ground bounce, haze, key/fill energy.
+// Tuned to *SEASON: A letter to the future* — hazy butter-gold days, dusty rose-violet sunsets, luminous indigo nights!
 const printKeys = [
-  [0,    0x111939,0x273962,0x5e6586,0x95caff,0x859fe1,0x655682,0x364976, .61,.84],
-  [.19,  0x34446e,0xa787a3,0xffbc99,0xffbaa0,0xb9b8e7,0x85618c,0xb189a6, .77,.94],
-  [.27,  0x679fc1,0xeab7ad,0xffe5b5,0xffbe83,0xbfc7fb,0x96769b,0xe2b6ad, 1.95,1.10],
-  [.44,  0x2786b1,0x72c2d5,0xfff6db,0xffedc3,0xb0ccfa,0x9389b2,0x8ec4cb, 2.15,1.08],
-  [.61,  0x328db8,0x8ccdd8,0xffedb7,0xffdf9e,0xaec4f5,0x9582a0,0x9fc9cc, 2.14,1.08],
-  [.73,  0x63649b,0xf4997b,0xffdb86,0xffa454,0xb3acf3,0x966088,0xe3958a, 2.24,1.03],
-  [.81,  0x282c59,0x905477,0xf08a76,0xb1bdff,0x9d9cdc,0x6c5185,0x955980, .68,.91],
-  [.92,  0x141e43,0x344674,0x70658d,0x98cbff,0x819adf,0x695882,0x405080, .63,.85],
+  [0,    0x161f42,0x30416a,0x676b8e,0xa6c8ff,0x8ea2dc,0x615984,0x42517d, .62,.84],
+  [.19,  0x464e78,0xb491a6,0xf8c4a0,0xffc29d,0xbebae2,0x846a8e,0xbfa0b2, .82,.94],
+  [.27,  0x5f92b4,0xe8bfa8,0xfde8bf,0xffcb8c,0xbec6ee,0x8e7999,0xe4c2b2, 1.88,1.02],
+  [.44,  0x4284ae,0x8bc2d0,0xf9f1d6,0xffe8bc,0xb4c6ec,0x8783a6,0xb4cfd0, 2.02,1.00],
+  [.61,  0x4d89b0,0xa0cad2,0xfbe5b6,0xffd798,0xb4c0e8,0x8a7d9c,0xc4cfc8, 2.05,1.00],
+  [.73,  0x5b588e,0xe89984,0xfbd48c,0xffa962,0xb4a9e6,0x845e84,0xe2a294, 2.18,.96],
+  [.81,  0x30315e,0x8d5b7c,0xe6917d,0xb4bff6,0x9b9ad4,0x685482,0x9a6788, .70,.88],
+  [.92,  0x1a234a,0x384976,0x736b92,0xa2c8ff,0x869cd8,0x655a84,0x485684, .64,.85],
 ];
 printKeys.push([1, ...printKeys[0].slice(1)]);
 const swatches = printKeys.map(row => row.slice(1,8).map(hex => new THREE.Color(hex)));

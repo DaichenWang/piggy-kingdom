@@ -1,10 +1,10 @@
 import * as T from '../vendor/three.module.min.js';
-import { createTicketPiggy } from './characters.js?v=75';
-import { createNpcGazeController } from './npcGaze.js?v=75';
+import { createTicketPiggy } from './characters.js?v=76';
+import { createNpcGazeController } from './npcGaze.js?v=76';
 import {
   atHub, orient, hub, padHeight,
   RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, RUNWAY_LEN, RUNWAY_CENTER_Z, RUNWAY_WIDTH, PARK_Z,
-} from './airfield.js?v=75';
+} from './airfield.js?v=76';
 
 const v = (...args) => new T.Vector3(...args);
 
@@ -342,12 +342,30 @@ export function airport(scene, assets, style, world, localPlacement = null) {
 
   for (const [c, mats] of boxes) {
     const isLight = c === amber || c === green || c === 0xffd176;
+    const isMetal = c === navy || c === 0x30303b;
+    const isAsphaltOrStone = c === 0x516574 || c === 0x90867b || c === 0xc5b598 || c === 0xac9f86;
+    const isWood = c === 0x936044 || c === 0xedbd76;
+    const pbrTex = isMetal
+      ? style?.brushedMetalMap
+      : isAsphaltOrStone
+        ? style?.stoneMasonryMap
+        : isWood
+          ? style?.woodPlankMap
+          : style?.plasterStuccoMap;
+    const pbr = !isLight && style && pbrTex ? style.getPBRSet(pbrTex) : null;
     const mesh = new T.InstancedMesh(
       new T.BoxGeometry(),
       new T.MeshStandardMaterial({
         color: c,
+        normalMap: pbr ? pbr.normalMap : null,
+        normalScale: pbr ? new T.Vector2(pbr.normalStrength * 0.68, pbr.normalStrength * 0.68) : undefined,
+        roughnessMap: pbr ? pbr.roughnessMap : null,
+        metalnessMap: pbr ? pbr.metalnessMap : null,
+        roughness: isLight ? 0.25 : isMetal ? 0.38 : isAsphaltOrStone ? 0.78 : 0.82,
+        metalness: isMetal ? 0.64 : isAsphaltOrStone ? 0.04 : 0.02,
+        envMapIntensity: isMetal ? 0.95 : 0.52,
         emissive: isLight ? c : 0x000000,
-        emissiveIntensity: isLight ? 0.45 : 0,
+        emissiveIntensity: isLight ? 0.68 : 0,
       }),
       mats.length
     );
@@ -389,13 +407,47 @@ export function airport(scene, assets, style, world, localPlacement = null) {
     plane.add(m);
     return m;
   });
+  const metalPBR = style ? style.getPBRSet(style.brushedMetalMap) : null;
+  const stuccoPBR = style ? style.getPBRSet(style.plasterStuccoMap) : null;
   for (const obj of [plane, term]) {
+    const isPlane = obj === plane;
     obj.traverse(m => {
       if (m.isMesh) {
         m.castShadow = m.receiveShadow = true;
         m.material.side = T.DoubleSide;
+        if (m.material.isMeshStandardMaterial) {
+          const pbr = isPlane ? metalPBR : stuccoPBR;
+          if (pbr && !m.material.normalMap) {
+            m.material.normalMap = pbr.normalMap;
+            m.material.normalScale = new T.Vector2(isPlane ? 0.16 : 0.24, isPlane ? 0.16 : 0.24);
+            m.material.roughnessMap = pbr.roughnessMap;
+            if (isPlane) m.material.metalnessMap = pbr.metalnessMap;
+          }
+          m.material.roughness = isPlane ? 0.44 : 0.78;
+          m.material.metalness = isPlane ? 0.26 : 0.04;
+          m.material.envMapIntensity = isPlane ? 0.92 : 0.48;
+          m.material.needsUpdate = true;
+        }
       }
     });
+  }
+  for (const r of rotors) {
+    r.traverse(m => {
+      if (m.isMesh && m.material.isMeshStandardMaterial) {
+        m.material.roughness = 0.26;
+        m.material.metalness = 0.76;
+        m.material.envMapIntensity = 1.10;
+      }
+    });
+  }
+
+  // Warm cozy terminal plaza light that glows softly at dusk/night/twilight so check-in piggies
+  // standing beneath the glowing terminal windows & garden lamps are warmly illuminated!
+  let plazaLight = null;
+  if (!local) {
+    plazaLight = new T.PointLight(0xffcb82, 0, 18, 1.4);
+    plazaLight.position.set(-1.6, 3.2, 2.6);
+    base.add(plazaLight);
   }
 
   return {
@@ -405,6 +457,7 @@ export function airport(scene, assets, style, world, localPlacement = null) {
     clerk,
     clerkGaze,
     props,
+    plazaLight,
     parkZ: PARK_Z,
     parkHeading: local ? Math.PI : 0,
     point: (x, y, z) => base.localToWorld(v(x, y, z)),

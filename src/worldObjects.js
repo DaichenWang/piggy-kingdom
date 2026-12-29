@@ -1,7 +1,7 @@
 
-import { makeLiberty } from './liberty.js?v=75';
+import { makeLiberty } from './liberty.js?v=76';
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=75';
+import { createGlowSpriteTexture } from './textures.js?v=76';
 import {
   ANCHORS,
   WATER_R,
@@ -10,11 +10,11 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=75';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=75';
-import { createMouseChef, createNaiwa } from './characters.js?v=75';
-import { createNpcGazeController } from './npcGaze.js?v=75';
-import { instantiateBlenderAsset, batchStaticGroup } from './modelLoader.js?v=75';
+} from './planet.js?v=76';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=76';
+import { createMouseChef, createNaiwa } from './characters.js?v=76';
+import { createNpcGazeController } from './npcGaze.js?v=76';
+import { instantiateBlenderAsset, batchStaticGroup } from './modelLoader.js?v=76';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):

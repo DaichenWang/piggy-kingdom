@@ -1,8 +1,9 @@
-import {pacific} from './pacific.js?v=75';
-import {hub, atHub} from './airfield.js?v=75';
-import { updateWash } from './lighting.js?v=75';
+import {pacific} from './pacific.js?v=76';
+import {hub, atHub} from './airfield.js?v=76';
+import { updateWash, wash } from './lighting.js?v=76';
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager } from './textures.js?v=75';
+import { StyleManager, createStorybookEnvMap } from './textures.js?v=76';
+import { createCameraOptics } from './cameraEffects.js?v=76';
 import {
   ANCHORS,
   WATER_R,
@@ -14,22 +15,22 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=75';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=75';
-import { preloadBlenderAssets } from './modelLoader.js?v=75';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=75';
-import { buildWorldObjects } from './worldObjects.js?v=75';
-import { buildSkyCapsuleTrain } from './train.js?v=75';
-import { buildWorldCats } from './worldCats.js?v=75';
-import { buildBrushlandGrass } from './grass.js?v=75';
-import { buildSkyCatEvent } from './skyCat.js?v=75';
-import { buildWhirlwindEvent } from './whirlwind.js?v=75';
-import { buildFlightGadgetSystem } from './flightGadgets.js?v=75';
-import { buildWeatherSystem } from './weather.js?v=75';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=75';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=75';
-import { DailyDialogueManager, TRAVEL_MEMORIES } from './dialogues.js?v=75';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=75';
+} from './planet.js?v=76';
+import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=76';
+import { preloadBlenderAssets } from './modelLoader.js?v=76';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=76';
+import { buildWorldObjects } from './worldObjects.js?v=76';
+import { buildSkyCapsuleTrain } from './train.js?v=76';
+import { buildWorldCats } from './worldCats.js?v=76';
+import { buildBrushlandGrass } from './grass.js?v=76';
+import { buildSkyCatEvent } from './skyCat.js?v=76';
+import { buildWhirlwindEvent } from './whirlwind.js?v=76';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=76';
+import { buildWeatherSystem } from './weather.js?v=76';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=76';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=76';
+import { DailyDialogueManager, TRAVEL_MEMORIES } from './dialogues.js?v=76';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=76';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -84,7 +85,16 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 
 const scene = new THREE.Scene();
+scene.environment = createStorybookEnvMap(renderer);
 const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.15, 520);
+const camOptics = createCameraOptics({
+  renderer,
+  audio,
+  renderNow: () => renderer.render(scene, camera),
+  getCaption: () => `猪猪国 · ${(document.getElementById('biome-zh')?.textContent || '晨光绿野').trim()}`,
+});
+const btnSeasonCam = document.getElementById('btn-season-cam');
+if (btnSeasonCam) btnSeasonCam.addEventListener('click', () => camOptics.togglePhotoMode());
 
 // --- LIGHTING ---
 const hemiLight = new THREE.HemisphereLight(0xfffcf2, 0x85a68f, 1.02);
@@ -3816,7 +3826,7 @@ function updateOverheadBubbles() {
   }
 }
 
-const air = await pacific({scene,renderer,camera,styleManager,world,queenModel,generalModel,
+const air = await pacific({scene,renderer,camera,styleManager,world,queenModel,generalModel,camOptics,
   leave:()=>{exitPointerLockSafe();clearAllKeys();clearDialogueQueue();audio.setRainWeather(0);},
   home:()=>{clearAllKeys();visitMemory('airport');},audio});
 const showPerfBadge = new URLSearchParams(window.location.search).has('perf');
@@ -3847,7 +3857,9 @@ function animate() {
   const elapsed = clock.elapsedTime;
 
   const playerWorldPos = isStarted ? activeChar.model.root.position : null;
-  if(air.frame(dt,elapsed,playerWorldPos)) { tickPerfBadge(); return; }
+  const dayLightEarly = getDayLightingState(dayCycleT);
+  const airportDark = Math.max(dayLightEarly.nightFactor, THREE.MathUtils.smoothstep(0.18 - dayLightEarly.lightDir.dot(hub), 0, 0.55));
+  if(air.frame(dt,elapsed,playerWorldPos,airportDark)) { tickPerfBadge(); return; }
   updateActiveMovement(dt);
   updateCompanionAI(dt);
 
@@ -3978,10 +3990,11 @@ function animate() {
 
   const painted = styleManager.mode === 'paint';
   updateWash(painted, elapsed, weather.intensity, sunLight, hemiLight, rimLight, camera,
-    queenModel.root, generalModel.root, skyTrain.isRiding || flightGadgets.isFlying || whirlwind.isActive);
+    queenModel.root, generalModel.root, skyTrain.isRiding || flightGadgets.isFlying || whirlwind.isActive,
+    dayLight.nightFactor, scene);
 
-  // Tight player-following shadow frustum: 2x sharper shadows near the piggies + ~75% fewer shadow draw calls!
-  _sunDirTmp.copy(sunLight.position).normalize();
+  // Tight player-following shadow frustum locked 100% to wash.uKey so MeshToonMaterial & MeshStandardMaterial match!
+  _sunDirTmp.copy(isOverview ? sunLight.position : wash.uKey.value).normalize();
   const wantHalf = isOverview ? 42 : 21;
   if (wantHalf !== curShadowHalf) {
     curShadowHalf = wantHalf;
@@ -4003,6 +4016,33 @@ function animate() {
 
   sunLight.shadow.normalBias = painted && !isCoarseMobile ? 0.036 : 0.07;
   sunLight.shadow.bias = painted && !isCoarseMobile ? -0.00018 : -0.0004;
+
+  // Virtual camera optics: dynamic sprint/flight FOV breathing, subtle walking cadence & directional sun lens flare!
+  const charSpeed = activeChar.vel ? activeChar.vel.length() : 0;
+  const isSprinting = (keys['ShiftLeft'] || keys['ShiftRight']) && charSpeed > 1.2;
+  const wantFov = isOverview
+    ? 44
+    : flightGadgets.isFlying || whirlwind.isActive
+      ? 51.5
+      : isSprinting
+        ? 50.0
+        : activeChar.jumpY > 0.2
+          ? 48.2
+          : 46.0;
+  camOptics.setContext(
+    () => renderer.render(scene, camera),
+    () => `猪猪国 · ${(document.getElementById('biome-zh')?.textContent || '晨光绿野').trim()}`
+  );
+  camOptics.setLetterbox(false);
+  camOptics.update(camera, dt, {
+    targetFov: wantFov,
+    sunDir: _sunDirTmp,
+    sunStrength: (1 - dayLight.nightFactor * 0.85) * (1 - weather.intensity * 0.85),
+    moveSpeed: isOverview || skyTrain.isRiding ? 0 : Math.min(1, charSpeed / 5.5),
+    time: elapsed,
+    enableBob: !isOverview && !skyTrain.isRiding && !isWardrobeOpen && viewMode !== 'first_person',
+  });
+
   renderer.render(scene, camera);
   tickPerfBadge();
 }

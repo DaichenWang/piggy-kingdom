@@ -1,9 +1,9 @@
-import { wash, washGLSL } from './lighting.js?v=75';
+import { wash, washGLSL } from './lighting.js?v=76';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
-import { ANCHORS, WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=75';
-import { getPathFactor, isInsideHouseFloor } from './paths.js?v=75';
-import { createPainterlyGrassBladeTexture } from './textures.js?v=75';
+import { ANCHORS, WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=76';
+import { getPathFactor, isInsideHouseFloor } from './paths.js?v=76';
+import { createPainterlyGrassBladeTexture } from './textures.js?v=76';
 
 /**
  * Blender 5.3.1 × Brushland × Studio Ghibli Velvety Meadow Grass Sea!
@@ -201,15 +201,19 @@ function createPainterlyGrassMaterial(uniforms, bladeTex, isWildflower = false) 
             beam *= getShadow(directionalShadowMap[0],sh.shadowMapSize,sh.shadowIntensity,
                               sh.shadowBias,sh.shadowRadius,vDirectionalShadowCoord[0]);
           #endif
-          float band = .52*smoothstep(.02,.15,ndl) + .48*smoothstep(.48,.58,ndl);
-          vec3 cool = mix(vec3(.13,.30,.42), vec3(.046,.10,.22), uNightFactor);
+          // SEASON nostalgic meadow: luminous dusty-slate-teal shadows vs warm honey-wheat sunlit crests!
+          float band = .50*smoothstep(.02,.16,ndl) + .50*smoothstep(.46,.58,ndl);
+          vec3 cool = mix(vec3(.18,.28,.40), vec3(.06,.11,.23), uNightFactor);
           vec3 direct = uKeyColor * beam * band;
-          vec3 shadowGrass = albedo * cool + vec3(.009,.025,.049)*(1.-.76*uNightFactor);
-          finalCol = bakedAO * (shadowGrass + albedo*direct*vec3(.36,.32,.37));
-          finalCol += direct * vec3(.064,.064,.016) * h*h * (.28 + .72*smoothstep(.55,.72,vWindWave));
+          vec3 shadowGrass = albedo * cool + vec3(.018,.028,.055)*(1.-.72*uNightFactor);
+          finalCol = bakedAO * (shadowGrass + albedo*direct*vec3(.38,.34,.36));
+          finalCol += direct * vec3(.082,.070,.024) * h*h * (.30 + .70*smoothstep(.52,.72,vWindWave));
+          // Gently desaturate harsh greens toward poetic sage/olive like Tieng Valley in SEASON
+          float lumG = dot(finalCol, vec3(0.299, 0.587, 0.114));
+          finalCol = mix(finalCol, vec3(lumG) * vec3(1.02, 1.00, 0.96), 0.12 * (1.0 - isPetal * uIsWildflower));
           // Pull green blades toward the blue of the night sky without greying flowers.
           float moon = smoothstep(.52,.96,uNightFactor) * (1. - isPetal*uIsWildflower);
-          finalCol = mix(finalCol, vec3(.43,.69,1.15)*finalCol.g, .61*moon);
+          finalCol = mix(finalCol, vec3(.45,.66,1.12)*finalCol.g, .58*moon);
           finalCol = distanceWash(finalCol*contact(vGrassPos),vGrassPos);
         }
         gl_FragColor = vec4(finalCol, 1.0);
