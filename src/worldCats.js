@@ -5,7 +5,7 @@ import {
   sampleTerrain,
   getTerrainRadius,
   placeOnSphere,
-} from './planet.js?v=73';
+} from './planet.js?v=74';
 import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=73';
 import { getPathFactor, registerClearing } from './paths.js?v=73';
 import { instantiateBlenderAsset } from './modelLoader.js?v=73';
@@ -384,8 +384,9 @@ export function buildWorldCats(scene, styleManager, colliders, riverBridges) {
       }
       return best;
     },
-    update(dt, elapsed, playerDir = null) {
+    update(dt, elapsed, playerDir = null, playerWorldPos = null) {
       const rotMat = new THREE.Matrix4();
+      const catLocalTarget = new THREE.Vector3();
       // Animate every meadow cat with lively behaviors (stroll, groom face, stretch, nap/purr)!
       for (const c of cats) {
         const isStarTarget = ev.active && ev.targetCat === c;
@@ -506,6 +507,38 @@ export function buildWorldCats(scene, styleManager, colliders, riverBridges) {
           c.tailPivot.rotation.y = Math.sin(elapsed * 1.8 + c.phase) * 0.28;
           c.tailPivot.rotation.x = 0;
           c.headPivot.rotation.z = Math.sin(elapsed * 1.1 + c.phase) * 0.07;
+        }
+
+        // Gentle AAA head-turn & subtle body orientation toward nearby player when idle!
+        if (!isMoving && c.starGlowTimer <= 0 && playerWorldPos) {
+          const distP = c.root.position.distanceTo(playerWorldPos);
+          if (c._gazeEngaged ? distP < 6.8 : distP < 5.4) {
+            c._gazeEngaged = true;
+            catLocalTarget.copy(playerWorldPos);
+            c.root.worldToLocal(catLocalTarget);
+            const targetYaw = Math.atan2(catLocalTarget.x, catLocalTarget.z);
+            const clampedHead = THREE.MathUtils.clamp(targetYaw, -0.72, 0.72);
+            c.headPivot.rotation.y = THREE.MathUtils.lerp(c.headPivot.rotation.y, clampedHead, 1 - Math.exp(-dt * 6.5));
+            if (Math.abs(targetYaw) > 0.58) {
+              // Smoothly turn body tangent on the sphere toward player!
+              const toP = playerWorldPos.clone().sub(c.root.position);
+              toP.addScaledVector(c.dir, -toP.dot(c.dir));
+              if (toP.lengthSq() > 1e-4) {
+                toP.normalize();
+                c.forward.lerp(toP, 1 - Math.exp(-dt * 2.2)).normalize();
+                c.forward.sub(c.dir.clone().multiplyScalar(c.forward.dot(c.dir))).normalize();
+                const right = new THREE.Vector3().crossVectors(c.dir, c.forward).normalize();
+                rotMat.makeBasis(right, c.dir, c.forward);
+                c.root.quaternion.setFromRotationMatrix(rotMat);
+              }
+            }
+          } else {
+            c._gazeEngaged = false;
+            c.headPivot.rotation.y = THREE.MathUtils.lerp(c.headPivot.rotation.y, 0, 1 - Math.exp(-dt * 3.5));
+          }
+        } else {
+          c._gazeEngaged = false;
+          c.headPivot.rotation.y = THREE.MathUtils.lerp(c.headPivot.rotation.y, 0, 1 - Math.exp(-dt * 5.0));
         }
 
         if (c.starGlowTimer > 0) {

@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { sampleTerrain, WATER_R } from './planet.js?v=73';
+import { sampleTerrain, WATER_R } from './planet.js?v=74';
 import { getPathFactor } from './paths.js?v=73';
 
 /**

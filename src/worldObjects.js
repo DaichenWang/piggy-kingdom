@@ -10,9 +10,10 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=73';
+} from './planet.js?v=74';
 import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=73';
-import { createMouseChef, createNaiwa } from './characters.js?v=73';
+import { createMouseChef, createNaiwa } from './characters.js?v=74';
+import { createNpcGazeController } from './npcGaze.js?v=74';
 import { instantiateBlenderAsset } from './modelLoader.js?v=73';
 
 /**
@@ -854,6 +855,16 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       mouseModel.root.position.copy(mouseHomePos);
       mouseModel.root.rotation.y = Math.PI * 0.5;
       stall.add(mouseModel.root);
+      const mouseGaze = createNpcGazeController({
+        baseYaw: Math.PI * 0.5,
+        engageDist: 6.4,
+        disengageDist: 8.0,
+        maxHeadYaw: 0.64,
+        bodyStartYaw: 0.40,
+        bodyStopYaw: 0.10,
+        maxBodyOffset: 1.38,
+        eyeHeight: 0.92,
+      });
 
       // Sculpted Blender bamboo platter held in Mouse Chef's paws while walking around the counter to the creek!
       const heldPlatter =
@@ -1018,7 +1029,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       });
 
       // Animate Mouse Chef walking to pier, bending to place platter on water, ripple, trot back & real-time cooking!
-      animated.push((dt, t) => {
+      animated.push((dt, t, playerWorldPos) => {
         if (launchRippleAge < 1.6) {
           launchRippleAge += dt;
           const rt = launchRippleAge / 1.6;
@@ -1034,8 +1045,9 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
           platterGroup.visible = false;
           heldPlatter.visible = false;
           mouseModel.root.position.lerp(mouseHomePos, Math.min(1, dt * 4));
-          mouseModel.root.rotation.y = Math.PI * 0.5;
-          mouseModel.animate(t, 'idle', 0);
+          const g = mouseGaze.update(dt, mouseModel.root, playerWorldPos, { enabled: true, baseYaw: Math.PI * 0.5 });
+          mouseModel.root.rotation.y = g.bodyYaw;
+          mouseModel.animate(t, 'idle', 0, g);
           evState.timer -= dt;
           if (evState.timer <= 0) {
             evState.startEvent(false);
@@ -1044,8 +1056,9 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
           evState.magmaGlow = THREE.MathUtils.lerp(evState.magmaGlow, 0.7, Math.min(1, dt * 1.5));
           heldPlatter.visible = true;
           mouseModel.root.position.copy(mouseHomePos);
-          mouseModel.root.rotation.y = Math.PI * 0.5;
-          mouseModel.animate(t, 'placing', 0.15);
+          const g = mouseGaze.update(dt, mouseModel.root, playerWorldPos, { enabled: true, baseYaw: Math.PI * 0.5 });
+          mouseModel.root.rotation.y = g.bodyYaw;
+          mouseModel.animate(t, 'placing', 0.15, g);
           evState.timer -= dt;
           if (evState.timer <= 0) {
             evState.phase = 'carry_to_water';
@@ -1063,6 +1076,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
           while (dy > Math.PI) dy -= Math.PI * 2;
           while (dy < -Math.PI) dy += Math.PI * 2;
           mouseModel.root.rotation.y += dy * Math.min(1, dt * 10);
+          mouseGaze.syncBodyYaw(mouseModel.root.rotation.y);
           heldPlatter.visible = true;
           mouseModel.animate(t, 'walking_carry', 0.1);
           if (u >= 1) {
@@ -1078,6 +1092,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
           while (dy > Math.PI) dy -= Math.PI * 2;
           while (dy < -Math.PI) dy += Math.PI * 2;
           mouseModel.root.rotation.y += dy * Math.min(1, dt * 10);
+          mouseGaze.syncBodyYaw(mouseModel.root.rotation.y);
           // Bend smoothly forward and lower bamboo platter down to the water surface!
           const lean = Math.sin(u * Math.PI * 0.5);
           heldPlatter.visible = u < 0.85;
@@ -1112,14 +1127,13 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
             while (dy > Math.PI) dy -= Math.PI * 2;
             while (dy < -Math.PI) dy += Math.PI * 2;
             mouseModel.root.rotation.y += dy * Math.min(1, dt * 10);
+            mouseGaze.syncBodyYaw(mouseModel.root.rotation.y);
             mouseModel.animate(t, 'walking_back', 0);
           } else {
             mouseModel.root.position.copy(mouseHomePos);
-            let dy = Math.PI * 0.5 - mouseModel.root.rotation.y;
-            while (dy > Math.PI) dy -= Math.PI * 2;
-            while (dy < -Math.PI) dy += Math.PI * 2;
-            mouseModel.root.rotation.y += dy * Math.min(1, dt * 8);
-            mouseModel.animate(t, 'cooking', 0);
+            const g = mouseGaze.update(dt, mouseModel.root, playerWorldPos, { enabled: true, baseYaw: Math.PI * 0.5 });
+            mouseModel.root.rotation.y = g.bodyYaw;
+            mouseModel.animate(t, 'cooking', 0, g);
           }
 
           evState.progress += dt / 14.0;
@@ -1134,8 +1148,9 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
         } else if (evState.phase === 'ready') {
           evState.magmaGlow = THREE.MathUtils.lerp(evState.magmaGlow, 0.72, Math.min(1, dt * 1.2));
           mouseModel.root.position.copy(mouseHomePos);
-          mouseModel.root.rotation.y = Math.PI * 0.5;
-          mouseModel.animate(t, 'idle', 0);
+          const g = mouseGaze.update(dt, mouseModel.root, playerWorldPos, { enabled: true, baseYaw: Math.PI * 0.5 });
+          mouseModel.root.rotation.y = g.bodyYaw;
+          mouseModel.animate(t, 'idle', 0, g);
           evState.timer -= dt;
           if (evState.timer <= 0) {
             evState.phase = 'idle';
@@ -1675,10 +1690,23 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     addCollider(naiwaDir, 0.92);
     bridgeExclusionDirs.push(naiwaDir);
 
+    const naiwaGaze = createNpcGazeController({
+      baseYaw: 0,
+      engageDist: 6.8,
+      disengageDist: 8.6,
+      maxHeadYaw: 0.55,
+      bodyStartYaw: 0.30,
+      bodyStopYaw: 0.08,
+      maxBodyOffset: Math.PI,
+      bodySpeed: 3.4,
+      eyeHeight: 1.08,
+    });
     let blessAnimTimer = 0;
-    animated.push((dt, t) => {
+    animated.push((dt, t, playerWorldPos) => {
       if (blessAnimTimer > 0) blessAnimTimer = Math.max(0, blessAnimTimer - dt);
-      naiwaModel.animate(t, blessAnimTimer > 0);
+      const g = naiwaGaze.update(dt, naiwaModel.root, playerWorldPos, { forceEngage: blessAnimTimer > 0 });
+      naiwaModel.root.rotation.y = g.bodyYaw;
+      naiwaModel.animate(t, blessAnimTimer > 0, g);
       for (const bs of blessStars) {
         const a = t * (blessAnimTimer > 0 ? 2.8 : 0.9) + bs.phase;
         const rad = blessAnimTimer > 0 ? 1.45 : 0.95;
@@ -2359,8 +2387,8 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     liberty,
 
     naiwaInfo,
-    update(dt, elapsed, nightFactor = 0) {
-      for (const fn of animated) fn(dt, elapsed);
+    update(dt, elapsed, nightFactor = 0, playerWorldPos = null) {
+      for (const fn of animated) fn(dt, elapsed, playerWorldPos);
 
       glowMgr.update(elapsed, nightFactor);
 

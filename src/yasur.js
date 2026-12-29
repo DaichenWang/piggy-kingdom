@@ -1,11 +1,13 @@
 import * as THREE from '../vendor/three.module.min.js';
 const {sin,cos}=Math;
 const smooth=THREE.MathUtils.smoothstep;
+export const YASUR_Z = -9.0;
+
 export function eruption(scene){
   const root=new THREE.Group();
-  root.position.set(0,-8.89,-6);
+  root.position.set(0,-8.89,YASUR_Z);
   scene.add(root);
-  const hearth=new THREE.PointLight(0xff6022,12,8);
+  const hearth=new THREE.PointLight(0xff6022,12,10);
   hearth.position.y=11.6;
   root.add(hearth);
   const lava=new THREE.ShaderMaterial({

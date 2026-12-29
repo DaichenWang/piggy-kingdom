@@ -1,5 +1,5 @@
-import {pacific} from './pacific.js';
-import {hub, atHub} from './airfield.js';
+import {pacific} from './pacific.js?v=74';
+import {hub, atHub} from './airfield.js?v=74';
 import { updateWash } from './lighting.js?v=73';
 import * as THREE from '../vendor/three.module.min.js';
 import { StyleManager } from './textures.js?v=73';
@@ -14,13 +14,13 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=73';
+} from './planet.js?v=74';
 import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=73';
 import { preloadBlenderAssets } from './modelLoader.js?v=73';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=73';
-import { buildWorldObjects } from './worldObjects.js?v=73';
-import { buildSkyCapsuleTrain } from './train.js?v=73';
-import { buildWorldCats } from './worldCats.js?v=73';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=74';
+import { buildWorldObjects } from './worldObjects.js?v=74';
+import { buildSkyCapsuleTrain } from './train.js?v=74';
+import { buildWorldCats } from './worldCats.js?v=74';
 import { buildBrushlandGrass } from './grass.js?v=73';
 import { buildSkyCatEvent } from './skyCat.js?v=73';
 import { buildWhirlwindEvent } from './whirlwind.js?v=73';
@@ -3822,12 +3822,13 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
 
-  if(air.frame(dt,elapsed)) return;
+  const playerWorldPos = isStarted ? activeChar.model.root.position : null;
+  if(air.frame(dt,elapsed,playerWorldPos)) return;
   updateActiveMovement(dt);
   updateCompanionAI(dt);
 
   const dayLight = getDayLightingState(dayCycleT);
-  skyTrain.update(dt, elapsed, dayLight.nightFactor, isStarted ? activeChar.dir : null);
+  skyTrain.update(dt, elapsed, dayLight.nightFactor, isStarted ? activeChar.dir : null, playerWorldPos);
 
   // Update Bamboo Copter & Jetpack flight altitude, trails, safe landing & Idle Roam spontaneous flying!
 
@@ -3882,9 +3883,9 @@ function animate() {
   }
   planet.update(dt, elapsed, dayCycleT, null, weather.intensity);
   grass.update(elapsed, dayLight.lightDir, dayLight.grassSun, dayLight.grassShadow, dayLight.nightFactor);
-  world.update(dt, elapsed, dayLight.nightFactor);
+  world.update(dt, elapsed, dayLight.nightFactor, playerWorldPos);
   fashion.update(dt);
-  worldCats.update(dt, elapsed, isStarted ? activeChar.dir : null);
+  worldCats.update(dt, elapsed, isStarted ? activeChar.dir : null, playerWorldPos);
   skyCat.update(dt, elapsed, activeChar, isStarted && !skyTrain.isRiding && !playingMemory);
   const canWhirlwindAuto =
     isStarted && !playingMemory && !skyTrain.isRiding && !flightGadgets.isFlying && !isOverview && !isWardrobeOpen && !isCharInsideAnyHouse(activeChar);

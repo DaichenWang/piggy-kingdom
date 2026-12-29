@@ -590,11 +590,28 @@ export function createPiggyQueen(styleManager) {
         capeCloth.update(dt, time, isGadgetFlying ? Math.max(speedRatio, 0.95) : speedRatio, velY, isAirborne, s);
       }
       face.rotation.y = Math.sin(time * 1.1) * 0.045 * (1 - amp * 0.6) * gnd;
+      face.rotation.x = 0;
+      if (flightThrust && typeof flightThrust === 'object') {
+        // Ignore if called via legacy signature; handled via optional 11th param below
+      }
       tail.rotation.z = baseTailZ + Math.sin(time * (5.5 + runF * 4.5 + airBlend * 4.0)) * 0.14;
       animateBackWings(fashionRig.sockets.back, time, Math.max(amp, airBlend * 1.15));
       updateHeldUmbrellaVisual(fashionRig.sockets.umbrella, umbModels, fashionRig.sockets.back, umbBlend, umbrellaStyle, time);
-      flightRig.update(flightMode, dt, time, flightThrust);
+      flightRig.update(flightMode, dt, time, typeof flightThrust === 'number' ? flightThrust : 0.6);
     },
+    applyActionPose(pose) {
+      if (!pose) return;
+      if (pose.headYaw !== undefined) face.rotation.y = pose.headYaw;
+      if (pose.headPitch !== undefined) face.rotation.x = pose.headPitch;
+      if (pose.rightArmX !== undefined) rightArm.rotation.x = baseArmRX + pose.rightArmX;
+      if (pose.rightArmZ !== undefined) rightArm.rotation.z = baseArmRZ + pose.rightArmZ;
+      if (pose.leftArmX !== undefined) leftArm.rotation.x = baseArmLX + pose.leftArmX;
+      if (pose.leftArmZ !== undefined) leftArm.rotation.z = baseArmLZ + pose.leftArmZ;
+      if (pose.bodyPitch !== undefined) bodyPivot.rotation.x += pose.bodyPitch;
+      if (pose.bodyRoll !== undefined) bodyPivot.rotation.z += pose.bodyRoll;
+      if (pose.hopY !== undefined) bodyPivot.position.y += pose.hopY;
+    },
+    rig: { bodyPivot, face, leftArm, rightArm, leftLeg, rightLeg, tail },
   };
 }
 
@@ -748,11 +765,25 @@ export function createPiggyGeneral(styleManager) {
       }
       swordGroup.rotation.z = baseSwordZ + s * (0.022 + runF * 0.02) * amp;
       face.rotation.y = Math.sin(time * 1.0 + 1.2) * 0.04 * (1 - amp * 0.6) * gnd;
+      face.rotation.x = 0;
       tail.rotation.z = baseTailZ + Math.sin(time * (5.8 + runF * 4.5 + airBlend * 4.0)) * 0.15;
       animateBackWings(fashionRig.sockets.back, time, Math.max(amp, airBlend * 1.15));
       updateHeldUmbrellaVisual(fashionRig.sockets.umbrella, umbModels, fashionRig.sockets.back, umbBlend, umbrellaStyle, time);
       flightRig.update(flightMode, dt, time, flightThrust);
     },
+    applyActionPose(pose) {
+      if (!pose) return;
+      if (pose.headYaw !== undefined) face.rotation.y = pose.headYaw;
+      if (pose.headPitch !== undefined) face.rotation.x = pose.headPitch;
+      if (pose.rightArmX !== undefined) rightArm.rotation.x = baseArmRX + pose.rightArmX;
+      if (pose.rightArmZ !== undefined) rightArm.rotation.z = baseArmRZ + pose.rightArmZ;
+      if (pose.leftArmX !== undefined) leftArm.rotation.x = baseArmLX + pose.leftArmX;
+      if (pose.leftArmZ !== undefined) leftArm.rotation.z = baseArmLZ + pose.leftArmZ;
+      if (pose.bodyPitch !== undefined) bodyPivot.rotation.x += pose.bodyPitch;
+      if (pose.bodyRoll !== undefined) bodyPivot.rotation.z += pose.bodyRoll;
+      if (pose.hopY !== undefined) bodyPivot.position.y += pose.hopY;
+    },
+    rig: { bodyPivot, face, leftArm, rightArm, leftLeg, rightLeg, tail },
   };
 }
 
@@ -789,19 +820,21 @@ export function createMouseChef(styleManager) {
     id: 'mouse',
     nameZh: '鼠鼠大厨',
     carryPivot,
-    animate(time, mode = 'idle', leanAmt = 0) {
+    animate(time, mode = 'idle', leanAmt = 0, gaze = null) {
       const isWalk = mode === 'walking_carry' || mode === 'walking_back';
       const isCarry = mode === 'walking_carry' || mode === 'placing';
       const walkFreq = 10.0;
+      const turnStep = gaze ? gaze.turnStep : 0;
 
-      leftLeg.rotation.x = isWalk ? Math.sin(time * walkFreq) * 0.62 : 0;
-      rightLeg.rotation.x = isWalk ? -Math.sin(time * walkFreq) * 0.62 : 0;
+      leftLeg.rotation.x = isWalk ? Math.sin(time * walkFreq) * 0.62 : Math.sin(time * 8.0) * 0.22 * turnStep;
+      rightLeg.rotation.x = isWalk ? -Math.sin(time * walkFreq) * 0.62 : -Math.sin(time * 8.0) * 0.22 * turnStep;
 
       const bob = isWalk
         ? Math.abs(Math.sin(time * walkFreq)) * 0.06
-        : Math.sin(time * (mode === 'cooking' ? 6.5 : 3.0)) * (mode === 'cooking' ? 0.04 : 0.018);
+        : Math.sin(time * (mode === 'cooking' ? 6.5 : 3.0)) * (mode === 'cooking' ? 0.04 : 0.018) + Math.abs(Math.sin(time * 8.0)) * 0.024 * turnStep;
       bodyPivot.position.y = baseBodyY + Math.max(0, bob);
       bodyPivot.rotation.x = THREE.MathUtils.lerp(bodyPivot.rotation.x, leanAmt * 0.42, 0.25);
+      bodyPivot.rotation.z = Math.sin(time * 8.0) * 0.03 * turnStep;
 
       if (isCarry) {
         leftArm.rotation.x = baseArmLX - 0.85 - leanAmt * 0.35;
@@ -819,14 +852,21 @@ export function createMouseChef(styleManager) {
         leftArm.rotation.x = baseArmLX + (isWalk ? -Math.sin(time * walkFreq) * 0.4 : Math.sin(time * 2.5) * 0.12);
       }
 
-      face.rotation.y = isWalk ? 0 : Math.sin(time * 1.4) * 0.12;
+      const idleHeadY = isWalk ? 0 : Math.sin(time * 1.4) * 0.12;
+      if (gaze) {
+        face.rotation.y = THREE.MathUtils.lerp(idleHeadY, gaze.headYaw, gaze.weight);
+        face.rotation.x = THREE.MathUtils.lerp(0, gaze.headPitch, gaze.weight);
+      } else {
+        face.rotation.y = idleHeadY;
+        face.rotation.x = 0;
+      }
       mouseTail.rotation.y = Math.sin(time * (isWalk ? 8.0 : 4.2)) * 0.16;
     },
   };
 }
 
 /**
- * 4. 售票员猪猪 (Ticket-Seller Piggy NPC at the Busan Sky Capsule Station!)
+ * 4. 售票员猪猪 (Ticket-Seller Piggy NPC at the Busan Sky Capsule Station & Airports!)
  */
 export function createTicketPiggy(styleManager) {
   const root = new THREE.Group();
@@ -848,19 +888,44 @@ export function createTicketPiggy(styleManager) {
   const baseBodyY = bodyPivot.position.y;
   const baseArmLX = leftArm.rotation.x;
   const baseArmRX = rightArm.rotation.x;
+  const baseArmLZ = leftArm.rotation.z;
+  const baseArmRZ = rightArm.rotation.z;
   const baseTailZ = tail.rotation.z;
 
   return {
     root,
     id: 'ticket',
     nameZh: '售票员猪猪',
-    animate(time, isGreeting = false) {
-      const bob = Math.sin(time * (isGreeting ? 5.5 : 2.6)) * (isGreeting ? 0.04 : 0.016);
-      bodyPivot.position.y = baseBodyY + Math.max(0, bob);
-      rightArm.rotation.x = baseArmRX + (isGreeting ? -0.95 + Math.sin(time * 7.5) * 0.25 : -0.35 + Math.sin(time * 2.4) * 0.10);
-      leftArm.rotation.x = baseArmLX + (isGreeting ? -0.35 + Math.cos(time * 5.0) * 0.15 : Math.sin(time * 2.0) * 0.08);
-      face.rotation.y = Math.sin(time * 1.3) * 0.14;
-      tail.rotation.z = baseTailZ + Math.sin(time * 5.5) * 0.14;
+    rig: { bodyPivot, face, leftArm, rightArm, tail },
+    animate(time, isGreeting = false, gaze = null, actionPose = null) {
+      const turnStep = gaze ? gaze.turnStep : 0;
+      const bob = Math.sin(time * (isGreeting ? 5.5 : 2.6)) * (isGreeting ? 0.04 : 0.016) + Math.abs(Math.sin(time * 7.5)) * 0.022 * turnStep;
+      bodyPivot.position.y = baseBodyY + Math.max(0, bob) + (actionPose?.hopY ?? 0);
+      bodyPivot.rotation.x = actionPose?.bodyPitch ?? 0;
+      bodyPivot.rotation.z = (actionPose?.bodyRoll ?? 0) + Math.sin(time * 7.5) * 0.03 * turnStep;
+
+      if (actionPose) {
+        rightArm.rotation.x = baseArmRX + (actionPose.rightArmX ?? -0.25);
+        rightArm.rotation.z = baseArmRZ + (actionPose.rightArmZ ?? 0);
+        leftArm.rotation.x = baseArmLX + (actionPose.leftArmX ?? -0.15);
+        leftArm.rotation.z = baseArmLZ + (actionPose.leftArmZ ?? 0);
+        face.rotation.y = actionPose.headYaw !== undefined ? actionPose.headYaw : (gaze ? gaze.headYaw : 0);
+        face.rotation.x = actionPose.headPitch !== undefined ? actionPose.headPitch : (gaze ? gaze.headPitch : 0);
+      } else {
+        rightArm.rotation.x = baseArmRX + (isGreeting ? -0.95 + Math.sin(time * 7.5) * 0.25 : -0.35 + Math.sin(time * 2.4) * 0.10);
+        rightArm.rotation.z = baseArmRZ + (isGreeting ? 0.18 + Math.sin(time * 7.5) * 0.08 : 0);
+        leftArm.rotation.x = baseArmLX + (isGreeting ? -0.35 + Math.cos(time * 5.0) * 0.15 : Math.sin(time * 2.0) * 0.08);
+        leftArm.rotation.z = baseArmLZ;
+        const idleHeadY = Math.sin(time * 1.3) * 0.14;
+        if (gaze) {
+          face.rotation.y = THREE.MathUtils.lerp(idleHeadY, gaze.headYaw, gaze.weight);
+          face.rotation.x = THREE.MathUtils.lerp(0, gaze.headPitch, gaze.weight);
+        } else {
+          face.rotation.y = idleHeadY;
+          face.rotation.x = 0;
+        }
+      }
+      tail.rotation.z = baseTailZ + Math.sin(time * (actionPose ? 6.8 : 5.5)) * 0.14;
     },
   };
 }
@@ -891,9 +956,10 @@ export function createNaiwa(styleManager) {
     root,
     id: 'naiwa',
     nameZh: '奶娃',
-    animate(time, isBlessing = false) {
+    animate(time, isBlessing = false, gaze = null) {
       const freq = isBlessing ? 6.2 : 2.6;
-      const bob = Math.sin(time * freq) * (isBlessing ? 0.065 : 0.022);
+      const turnStep = gaze ? gaze.turnStep : 0;
+      const bob = Math.sin(time * freq) * (isBlessing ? 0.065 : 0.022) + Math.abs(Math.sin(time * 7.2)) * 0.028 * turnStep;
       bodyPivot.position.y = baseBodyY + Math.max(0, bob);
       bodyPivot.scale.set(
         1 + Math.sin(time * 2.2) * 0.018,
@@ -902,7 +968,10 @@ export function createNaiwa(styleManager) {
       );
       armL.rotation.x = baseArmLX + Math.sin(time * (isBlessing ? 7.5 : 3.2)) * (isBlessing ? 0.18 : 0.07);
       armR.rotation.x = baseArmRX + Math.sin(time * (isBlessing ? 7.5 : 3.2) + 0.8) * (isBlessing ? 0.18 : 0.07);
-      bodyPivot.rotation.z = Math.sin(time * (isBlessing ? 4.5 : 1.5)) * (isBlessing ? 0.08 : 0.025);
+      // Seamless pear body: express head-first gaze via subtle upper-body yaw lead + friendly tilt!
+      bodyPivot.rotation.y = gaze ? gaze.headYaw * 0.45 * gaze.weight : 0;
+      bodyPivot.rotation.x = gaze ? gaze.headPitch * 0.45 * gaze.weight : 0;
+      bodyPivot.rotation.z = Math.sin(time * (isBlessing ? 4.5 : 1.5)) * (isBlessing ? 0.08 : 0.025) + Math.sin(time * 7.2) * 0.035 * turnStep;
     },
   };
 }

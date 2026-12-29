@@ -5,10 +5,11 @@ import {
   PLANET_BASE_R,
   sampleTerrain,
   getTerrainRadius,
-} from './planet.js?v=73';
+} from './planet.js?v=74';
 import { createGlowSpriteTexture } from './textures.js?v=73';
 import { registerClearing } from './paths.js?v=73';
-import { createTicketPiggy } from './characters.js?v=73';
+import { createTicketPiggy } from './characters.js?v=74';
+import { createNpcGazeController } from './npcGaze.js?v=74';
 import { instantiateBlenderAsset } from './modelLoader.js?v=73';
 
 /**
@@ -177,6 +178,16 @@ function makeSkyStationWithTicketBooth(styleManager, glowTex, trackHeightAboveGr
   ticketPiggy.root.position.set(0, 0.24, 0.05);
   ticketPiggy.root.rotation.y = 0;
   booth.add(ticketPiggy.root);
+  const ticketGaze = createNpcGazeController({
+    baseYaw: 0,
+    engageDist: 7.4,
+    disengageDist: 9.2,
+    maxHeadYaw: 0.66,
+    bodyStartYaw: 0.38,
+    bodyStopYaw: 0.09,
+    maxBodyOffset: 1.08,
+    eyeHeight: 1.05,
+  });
 
   const lampBulb = booth.getObjectByName('TB_Lantern') || { material: { emissiveIntensity: 0.7 } };
 
@@ -195,7 +206,7 @@ function makeSkyStationWithTicketBooth(styleManager, glowTex, trackHeightAboveGr
 
   g.add(booth);
 
-  return { group: g, lampBulb, halo, ticketPiggy, deckH, platW: 5.5, platD };
+  return { group: g, lampBulb, halo, ticketPiggy, ticketGaze, deckH, platW: 5.5, platD };
 }
 
 export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
@@ -571,7 +582,7 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
     getPodDirs() {
       return pods.map((p) => ({ dir: p.dir, color: p.cssColor }));
     },
-    update(dt, elapsed, nightFactor = 0, playerDir = null) {
+    update(dt, elapsed, nightFactor = 0, playerDir = null, playerWorldPos = null) {
       const nf = Math.max(0, Math.min(1, nightFactor));
       const glow = nf * nf * (3 - 2 * nf);
 
@@ -591,11 +602,13 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
       station.lampBulb.material.emissiveIntensity = 0.22 + glow * 0.68;
       station.halo.material.opacity = 0.08 + glow * 0.24;
 
-      // Animate Ticket-Seller Piggy waving cheerfully & chatting with nearby guests!
+      // Animate Ticket-Seller Piggy waving cheerfully, turning head & body naturally toward nearby guests!
       const distToGuest = playerDir ? playerDir.distanceTo(boardSpotDir) * PLANET_BASE_R : 99;
       const nearGuest = distToGuest < 12.0;
       ticketPiggyInfo.isGreeting = nearGuest;
-      station.ticketPiggy.animate(elapsed, nearGuest);
+      const gaze = station.ticketGaze.update(dt, station.ticketPiggy.root, playerWorldPos, { enabled: !isRiding });
+      station.ticketPiggy.root.rotation.y = gaze.bodyYaw;
+      station.ticketPiggy.animate(elapsed, nearGuest && gaze.engaged, gaze);
 
       if (nearGuest && !isRiding && ticketPiggyInfo.onChatter) {
         ambientChatterTimer -= dt;

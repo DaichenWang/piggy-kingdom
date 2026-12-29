@@ -1,7 +1,7 @@
 import { wash, washGLSL } from './lighting.js?v=73';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
-import { ANCHORS, WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=73';
+import { ANCHORS, WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=74';
 import { getPathFactor, isInsideHouseFloor } from './paths.js?v=73';
 import { createPainterlyGrassBladeTexture } from './textures.js?v=73';
 
