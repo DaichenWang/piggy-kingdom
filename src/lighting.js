@@ -69,6 +69,7 @@ export const washGLSL = `
 // Three r170 reads only gradientMap.r. Use separate RGB bands for the
 // print-like light break, while retaining Three's shadow and point-light loop.
 export function installWash(material, { rimColor = 0xfff5e0, rimStrength = 0, specStrength = 0, ground = false, waterRadius = 0, foliage = false } = {}) {
+  material.customProgramCacheKey = () => 'piggy_wash_v1';
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, wash, {
       uRimColor: { value: new THREE.Color(rimColor) },

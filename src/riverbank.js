@@ -79,10 +79,11 @@ export function dressBanks(scene, style, terrain, waterRadius, sample, lake) {
       mesh.setMatrixAt(i,transform);
       mesh.setColorAt(i,color);
     });
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
     style.registerMesh(mesh,toonMat,stdMat);
     scene.add(mesh);
   }
-  batch('River stones',stones,new THREE.IcosahedronGeometry(1,1),{});
+  batch('River stones',stones,new THREE.IcosahedronGeometry(1,0),{});
   batch('Water sedge',reeds,sedgeGeometry(random),{ side:THREE.DoubleSide, vertexColors:true, foliage:true });
 }

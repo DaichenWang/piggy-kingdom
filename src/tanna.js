@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { eruption, YASUR_Z } from './yasur.js?v=74';
-import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=74';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { eruption, YASUR_Z } from './yasur.js?v=75';
+import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=75';
 
 const { sin, cos, hypot, atan2, exp, abs, max, min } = Math;
 const { smoothstep: S, lerp } = T.MathUtils;
@@ -512,6 +513,39 @@ function buildWhiteGrassResort(scene) {
     }
   }
 
+  // Batch all static resort meshes by material (~220 draw calls -> ~11!) while keeping animated water & boat intact
+  group.updateMatrixWorld(true);
+  const resortBuckets = new Map();
+  const resortToRemove = [];
+  group.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry || Array.isArray(obj.material)) return;
+    if (obj === boat || obj.parent === boat || obj.material === poolShaderMat) return;
+    const key = `${obj.material.id}|${obj.castShadow ? 1 : 0}|${obj.receiveShadow ? 1 : 0}`;
+    let g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
+    for (const a of Object.keys(g.attributes)) {
+      if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a);
+    }
+    if (!g.attributes.normal) g.computeVertexNormals();
+    g.applyMatrix4(obj.matrixWorld);
+    if (!resortBuckets.has(key)) {
+      resortBuckets.set(key, { geos: [], mat: obj.material, castShadow: obj.castShadow, receiveShadow: obj.receiveShadow });
+    }
+    resortBuckets.get(key).geos.push(g);
+    resortToRemove.push(obj);
+  });
+  for (const m of resortToRemove) {
+    if (m.parent) m.parent.remove(m);
+  }
+  for (const b of resortBuckets.values()) {
+    const merged = mergeGeometries(b.geos, false);
+    for (const g of b.geos) g.dispose();
+    if (!merged) continue;
+    const m = new T.Mesh(merged, b.mat);
+    m.castShadow = b.castShadow;
+    m.receiveShadow = b.receiveShadow;
+    group.add(m);
+  }
+
   return {
     group,
     update(t) {
@@ -552,7 +586,7 @@ export function tanna() {
   );
   scene.add(sky);
 
-  const land = new T.PlaneGeometry(62, 62, 320, 320).rotateX(-pi / 2);
+  const land = new T.PlaneGeometry(62, 62, 200, 200).rotateX(-pi / 2);
   const p = land.attributes.position;
   const colors = [], c = new T.Color();
   for (let i = 0; i < p.count; i++) {
@@ -569,11 +603,12 @@ export function tanna() {
   land.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   land.computeVertexNormals();
   const ground = new T.Mesh(land, new T.MeshLambertMaterial({ vertexColors: true }));
-  ground.castShadow = ground.receiveShadow = true;
+  ground.castShadow = false;
+  ground.receiveShadow = true;
   scene.add(ground);
 
   const ocean = new T.Mesh(
-    new T.SphereGeometry(ISLAND_RADIUS, 176, 120),
+    new T.SphereGeometry(ISLAND_RADIUS, 96, 64),
     new T.ShaderMaterial({
       uniforms: { time: { value: 0 } },
       vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',

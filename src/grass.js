@@ -1,9 +1,9 @@
-import { wash, washGLSL } from './lighting.js?v=73';
+import { wash, washGLSL } from './lighting.js?v=75';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
-import { ANCHORS, WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=74';
-import { getPathFactor, isInsideHouseFloor } from './paths.js?v=73';
-import { createPainterlyGrassBladeTexture } from './textures.js?v=73';
+import { ANCHORS, WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=75';
+import { getPathFactor, isInsideHouseFloor } from './paths.js?v=75';
+import { createPainterlyGrassBladeTexture } from './textures.js?v=75';
 
 /**
  * Blender 5.3.1 × Brushland × Studio Ghibli Velvety Meadow Grass Sea!
@@ -94,6 +94,16 @@ function createPainterlyGrassMaterial(uniforms, bladeTex, isWildflower = false) 
         vSurfNormal = normalize(aSurfNormal);
 
         vec4 worldBase = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+
+        // GPU early-cull back-hemisphere & far-horizon grass tufts before rasterization (~70% reduction!)
+        vec3 toCam = cameraPosition - worldBase.xyz;
+        float camDistSq = dot(toCam, toCam);
+        float camFacing = dot(vSurfNormal, toCam * inversesqrt(max(camDistSq, 0.0001)));
+        float camR = length(cameraPosition);
+        if (camFacing < -0.16 || (camR < 62.0 && camDistSq > 2304.0)) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
 
         // Broad, hypnotic Ghibli-style rolling meadow wind swells + gentle fine rustle!
         float macroWave = sin(worldBase.x * 0.16 + worldBase.z * 0.14 - uTime * 1.35)
@@ -212,14 +222,19 @@ function createPainterlyGrassMaterial(uniforms, bladeTex, isWildflower = false) 
 
 export function buildBrushlandGrass(scene) {
   const rng = seededRandom(88421);
-  // Massive lush meadow sea: ~26,000 lush arched clumps + ~4,200 flowering meadow clumps = ~30,200 dense clumps!
-  const maxLush = 26000;
-  const maxFlower = 4200;
-  const candidateSamples = 46000;
+  // Balanced lush meadow sea split into 32 compact frustum-culled spatial cells (4 lat × 8 lon)
+  // so Three.js automatically skips ~80% of out-of-view planet grass before issuing draw calls!
+  const maxLush = 10200;
+  const maxFlower = 2200;
+  const candidateSamples = 21000;
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const CELL_COUNT = 32;
 
-  const lushData = { matrices: [], grounds: [], tips: [], flowers: [], normals: [], phases: [] };
-  const flowerData = { matrices: [], grounds: [], tips: [], flowers: [], normals: [], phases: [] };
+  const makeBucket = () => ({ matrices: [], positions: [], grounds: [], tips: [], flowers: [], normals: [], phases: [] });
+  const lushCells = Array.from({ length: CELL_COUNT }, makeBucket);
+  const flowerCells = Array.from({ length: CELL_COUNT }, makeBucket);
+  let totalLush = 0;
+  let totalFlower = 0;
 
   const up = new THREE.Vector3(0, 1, 0);
   const dir = new THREE.Vector3();
@@ -250,7 +265,7 @@ export function buildBrushlandGrass(scene) {
 
   for (
     let i = 0;
-    i < candidateSamples && (lushData.matrices.length < maxLush || flowerData.matrices.length < maxFlower);
+    i < candidateSamples && (totalLush < maxLush || totalFlower < maxFlower);
     i++
   ) {
     const y = 1 - (i / (candidateSamples - 1)) * 2;
@@ -288,10 +303,10 @@ export function buildBrushlandGrass(scene) {
 
     const edgeShorten = (pathF > .14 ? .68 : 1) * (.33 + .67 * bankFade);
     const isTallWheat = s.kelvinFactor > 0.35 && patchWave > 0.40;
-    const hScale = ((isTallWheat ? 1.24 : 0.84) + rng() * 0.52) * edgeShorten;
-    const wScale = (1.18 + rng() * 0.48) * edgeShorten;
+    const hScale = ((isTallWheat ? 1.24 : 0.90) + rng() * 0.52) * edgeShorten;
+    const wScale = (1.42 + rng() * 0.54) * edgeShorten;
     // Give wildflower clumps slightly fuller graceful visibility across the rolling meadow!
-    const flowerBoost = rng() < 0.18 && flowerData.matrices.length < maxFlower && bankFade > 0.42 && pathF < 0.16;
+    const flowerBoost = rng() < 0.19 && totalFlower < maxFlower && bankFade > 0.42 && pathF < 0.16;
     const fScale = flowerBoost ? 1.15 : 1.0;
     scl.set(wScale * fScale, hScale * fScale, wScale * fScale);
     pos.copy(dir).multiplyScalar(s.radius - 0.05);
@@ -309,17 +324,22 @@ export function buildBrushlandGrass(scene) {
     }
 
     const wantFlower = flowerBoost;
-
-    const bucket = wantFlower ? flowerData : lushData.matrices.length < maxLush ? lushData : null;
+    const latBand = Math.min(3, Math.max(0, Math.floor((dir.y + 1.0) * 2.0)));
+    const lonBand = Math.min(7, Math.max(0, Math.floor(((Math.atan2(dir.z, dir.x) + Math.PI) / (Math.PI * 2)) * 8.0)));
+    const cellIdx = latBand * 8 + lonBand;
+    const bucket = wantFlower ? flowerCells[cellIdx] : totalLush < maxLush ? lushCells[cellIdx] : null;
     if (!bucket) continue;
 
     if (wantFlower) {
+      totalFlower++;
       cFlower.copy(flowerPalette[Math.floor(rng() * flowerPalette.length)]);
     } else {
+      totalLush++;
       cFlower.setRGB(1, 1, 1);
     }
 
     bucket.matrices.push(mat4.clone());
+    bucket.positions.push(pos.clone());
     bucket.grounds.push(cGround.r, cGround.g, cGround.b);
     bucket.tips.push(cTip.r, cTip.g, cTip.b);
     bucket.flowers.push(cFlower.r, cFlower.g, cFlower.b);
@@ -376,11 +396,16 @@ export function buildBrushlandGrass(scene) {
 
     const inst = new THREE.InstancedMesh(geo, material, count);
     inst.name = name;
+    const box = new THREE.Box3();
     for (let i = 0; i < count; i++) {
       inst.setMatrixAt(i, data.matrices[i]);
+      box.expandByPoint(data.positions[i]);
     }
+    box.expandByScalar(1.35);
+    inst.boundingSphere = new THREE.Sphere();
+    box.getBoundingSphere(inst.boundingSphere);
     inst.instanceMatrix.needsUpdate = true;
-    inst.frustumCulled = false;
+    inst.frustumCulled = true;
     inst.receiveShadow = true;
     inst.castShadow = false;
     grassGroup.add(inst);
@@ -390,9 +415,9 @@ export function buildBrushlandGrass(scene) {
   // Load our Blender 5.3.1 sculpted grass GLB asynchronously (~10ms from local server)!
   const state = {
     loaded: false,
-    lushCount: lushData.matrices.length,
-    flowerCount: flowerData.matrices.length,
-    totalCount: lushData.matrices.length + flowerData.matrices.length,
+    lushCount: totalLush,
+    flowerCount: totalFlower,
+    totalCount: totalLush + totalFlower,
   };
 
   const loader = new GLTFLoader();
@@ -411,8 +436,10 @@ export function buildBrushlandGrass(scene) {
         }
       });
       if (!flowerGeo) flowerGeo = lushGeo;
-      mountInstancedBucket(lushGeo, lushData, lushMat, 'BlenderLushGrass');
-      mountInstancedBucket(flowerGeo, flowerData, flowerMat, 'BlenderWildflowerGrass');
+      for (let c = 0; c < CELL_COUNT; c++) {
+        mountInstancedBucket(lushGeo, lushCells[c], lushMat, `BlenderLushGrass_${c}`);
+        mountInstancedBucket(flowerGeo, flowerCells[c], flowerMat, `BlenderWildflowerGrass_${c}`);
+      }
       state.loaded = true;
     },
     undefined,

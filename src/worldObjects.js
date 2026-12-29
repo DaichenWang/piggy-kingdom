@@ -1,7 +1,7 @@
 
-import { makeLiberty } from './liberty.js?v=73';
+import { makeLiberty } from './liberty.js?v=75';
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=73';
+import { createGlowSpriteTexture } from './textures.js?v=75';
 import {
   ANCHORS,
   WATER_R,
@@ -10,11 +10,11 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=74';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=73';
-import { createMouseChef, createNaiwa } from './characters.js?v=74';
-import { createNpcGazeController } from './npcGaze.js?v=74';
-import { instantiateBlenderAsset } from './modelLoader.js?v=73';
+} from './planet.js?v=75';
+import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=75';
+import { createMouseChef, createNaiwa } from './characters.js?v=75';
+import { createNpcGazeController } from './npcGaze.js?v=75';
+import { instantiateBlenderAsset, batchStaticGroup } from './modelLoader.js?v=75';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -170,6 +170,7 @@ function makeRiverWillow(styleManager, scale = 1.0, animatedList = null) {
   const g = instantiateBlenderAsset('flora', 'Tree_Willow', styleManager, { scale }) || new THREE.Group();
   const frondsPivot = g.getObjectByName('Tree_Willow_Curtains');
   if (animatedList && frondsPivot) {
+    frondsPivot.userData.__noBatch = true;
     const phase = Math.random() * Math.PI * 2;
     animatedList.push((_dt, t) => {
       frondsPivot.rotation.z = Math.sin(t * 1.45 + phase) * 0.068;
@@ -179,27 +180,10 @@ function makeRiverWillow(styleManager, scale = 1.0, animatedList = null) {
   return g;
 }
 
-function makeJapaneseSakuraTree(styleManager, scale = 1.0, animatedList = null) {
+function makeJapaneseSakuraTree(styleManager, scale = 1.0, sakuraPetalAnchors = null) {
   const g = instantiateBlenderAsset('flora', 'Tree_Sakura', styleManager, { scale }) || new THREE.Group();
-  if (animatedList) {
-    const petals = [];
-    for (let i = 0; i < 6; i++) {
-      const pt = new THREE.Mesh(
-        new THREE.CircleGeometry(0.07, 5),
-        new THREE.MeshBasicMaterial({ color: 0xffd2e0, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-      );
-      g.add(pt);
-      petals.push({ mesh: pt, phase: i / 6, rad: 0.7 + (i % 3) * 0.45 });
-    }
-    animatedList.push((_dt, t) => {
-      for (const p of petals) {
-        const fall = (t * 0.26 + p.phase) % 1;
-        const a = t * 0.8 + p.phase * 6.28;
-        p.mesh.position.set(Math.cos(a) * p.rad, 3.0 - fall * 2.7, Math.sin(a) * p.rad);
-        p.mesh.rotation.set(t * 2 + p.phase, a, t * 1.5);
-        p.mesh.material.opacity = Math.sin(fall * Math.PI) * 0.88;
-      }
-    });
+  if (sakuraPetalAnchors) {
+    sakuraPetalAnchors.push(g);
   }
   return g;
 }
@@ -229,6 +213,8 @@ function makeStorybookLampPost(styleManager, glowMgr, withLight = false) {
 function makeWindPowerTurbine(styleManager, glowMgr, scale = 1.0) {
   const g = instantiateBlenderAsset('architecture', 'Landmark_WindTurbine', styleManager, { scale, glowMgr }) || new THREE.Group();
   const rotorPivot = g.getObjectByName('Turbine_Rotor') || new THREE.Group();
+  rotorPivot.userData.__noBatch = true;
+  batchStaticGroup(g, g, styleManager, false);
   glowMgr.addHalo(g, new THREE.Vector3(0, 11.49, -0.75), 2.8, { tone: 'beacon', maxOpacity: 0.78 });
   return { group: g, rotorPivot };
 }
@@ -246,15 +232,12 @@ function makeWalkableHouse(styleManager, glowMgr, roofColor = 0xb86a5e, animated
 
   const roofGroup = g.getObjectByName('House_Roof') || new THREE.Group();
 
-  // Warm window & porch glow halos around the Blender half-timbered cottage
+  // Warm window & porch glow halos (no per-house PointLight — saves fragment light loops across the entire planet!)
   for (const sx of [-1, 1]) {
     glowMgr.addHalo(g, new THREE.Vector3(sx * (W * 0.5 + 0.25), 1.78, 0.15), 2.8, { maxOpacity: 0.65 });
     const fWinX = sx * (doorW * 0.5 + (W - doorW) * 0.25);
     glowMgr.addHalo(g, new THREE.Vector3(fWinX, 1.78, D * 0.5 + 0.22), 2.6, { maxOpacity: 0.68 });
   }
-  const interiorLight = new THREE.PointLight(0xffcb78, 0.72, 10, 1.7);
-  interiorLight.position.set(0, 2.35, 0);
-  g.add(interiorLight);
 
   glowMgr.addHalo(g, new THREE.Vector3(0, 2.65, D * 0.5 + 0.28), 2.4, { maxOpacity: 0.72 });
   if (withNightLight) {
@@ -437,6 +420,7 @@ function makeAdaptiveArchedBridge(styleManager, glowMgr, length, width, leftH, r
   if (withPointLight) {
     glowMgr.addNightLight(g, new THREE.Vector3(0, evalY(0.5) + 1.4, 0), 0xffbd66, 2.8, 16);
   }
+  batchStaticGroup(g, g, styleManager, false);
   return g;
 }
 
@@ -515,6 +499,7 @@ function findExactRiverCrossing(approxDir) {
  */
 function makePiggyReunionStone(styleManager, glowMgr, animatedList) {
   const g = instantiateBlenderAsset('architecture', 'Landmark_PiggyStone', styleManager, { glowMgr }) || new THREE.Group();
+  batchStaticGroup(g, g, styleManager, false);
   glowMgr.addHalo(g, new THREE.Vector3(1.55, 1.28, 0.95), 3.4, { maxOpacity: 0.86 });
 
   const wishGroup = new THREE.Group();
@@ -577,6 +562,17 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     obj.quaternion.setFromRotationMatrix(m);
   }
 
+  // Single shared PointLight reused across all 5 wonder activations (cuts 4 dormant PointLight loops per pixel!)
+  const sharedWonderLight = new THREE.PointLight(0xffd278, 0, 18);
+  scene.add(sharedWonderLight);
+  function activateSharedWonderLight(worldPos, colorHex, intensity = 2.6, distance = 16) {
+    sharedWonderLight.position.copy(worldPos);
+    sharedWonderLight.color.setHex(colorHex);
+    sharedWonderLight.intensity = intensity;
+    sharedWonderLight.distance = distance;
+  }
+  const sakuraPetalAnchors = [];
+
   // =========================================================================
   // WONDER 1: 翡翠王城山丘 — 学者天文书斋 (Blender 5.3.1 Sculpted Observatory!)
   // =========================================================================
@@ -589,6 +585,10 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     const ring1 = group.getObjectByName('Astrolabe_Ring1') || new THREE.Group();
     const ring2 = group.getObjectByName('Astrolabe_Ring2') || new THREE.Group();
     const coreStar = group.getObjectByName('Astrolabe_Core') || { scale: new THREE.Vector3(1, 1, 1), material: {} };
+    ring1.userData.__noBatch = true;
+    ring2.userData.__noBatch = true;
+    if (coreStar.userData) coreStar.userData.__noBatch = true;
+    batchStaticGroup(group, group, styleManager, false);
 
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
@@ -596,10 +596,6 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     }
     glowMgr.addHalo(group, new THREE.Vector3(0, 4.84, 0), 3.4, { maxOpacity: 0.85 });
     glowMgr.addNightLight(group, new THREE.Vector3(0, 4.4, 0), 0xffcb70, 3.0, 16);
-
-    const wonderLight = new THREE.PointLight(0xffd278, 0, 14);
-    wonderLight.position.y = 4.7;
-    group.add(wonderLight);
 
     const pagesGroup = new THREE.Group();
     pagesGroup.position.y = 3.2;
@@ -648,7 +644,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
         activated = true;
         this.activated = true;
         pagesGroup.visible = true;
-        wonderLight.intensity = 2.6;
+        activateSharedWonderLight(dir.clone().multiplyScalar(getTerrainRadius(dir) + 4.5), 0xffd278, 2.6, 14);
         if (coreStar.material && 'emissiveIntensity' in coreStar.material) {
           coreStar.material.emissiveIntensity = 1.6;
         }
@@ -698,6 +694,8 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       instantiateBlenderAsset('architecture', 'Landmark_Waterwheel', styleManager, { glowMgr }) ||
       new THREE.Group();
     const wheelPivot = millGroup.getObjectByName('Waterwheel_Rotor') || new THREE.Group();
+    wheelPivot.userData.__noBatch = true;
+    batchStaticGroup(millGroup, millGroup, styleManager, false);
     glowMgr.addHalo(millGroup, new THREE.Vector3(1.05, 2.32, 0.92), 2.4, { maxOpacity: 0.78 });
 
     // Animated white water-splash foam rings right where the giant paddles dip into the river!
@@ -746,10 +744,6 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     }
     scene.add(lanternsGroup);
 
-    const riverLight = new THREE.PointLight(0xffb85c, 0, 16);
-    riverLight.position.copy(crossing.dir).multiplyScalar(WATER_R + 2.2);
-    scene.add(riverLight);
-
     let activated = false;
     animated.push((dt, t) => {
       wheelPivot.rotation.x += dt * (activated ? 1.55 : 0.78);
@@ -784,7 +778,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
         activated = true;
         this.activated = true;
         lanternsGroup.visible = true;
-        riverLight.intensity = 2.6;
+        activateSharedWonderLight(crossing.dir.clone().multiplyScalar(WATER_R + 2.2), 0xffb85c, 2.6, 16);
       },
     });
 
@@ -889,6 +883,8 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       let launchRippleAge = 99;
 
       placeBridgeOriented(stall, kitchenDir, upstreamCross.acrossDir, getTerrainRadius(kitchenDir) - WATER_R - 0.08);
+      mouseModel.root.userData.__noBatch = true;
+      batchStaticGroup(stall, stall, styleManager, false);
       scene.add(stall);
       addCollider(kitchenDir, 1.55);
 
@@ -903,6 +899,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       const dock =
         instantiateBlenderAsset('architecture', 'Prop_PickupDock', styleManager, { glowMgr }) ||
         new THREE.Group();
+      batchStaticGroup(dock, dock, styleManager, false);
       glowMgr.addHalo(dock, new THREE.Vector3(-0.75, 2.02, 0.65), 2.8, { maxOpacity: 0.82 });
 
       placeBridgeOriented(dock, pickupDir, downstreamCross.acrossDir, getTerrainRadius(pickupDir) - WATER_R - 0.08);
@@ -1237,6 +1234,8 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       instantiateBlenderAsset('architecture', 'Landmark_SnowTelescope', styleManager, { glowMgr }) ||
       new THREE.Group();
     const scope = summitGroup.getObjectByName('Snow_ScopePivot') || new THREE.Group();
+    scope.userData.__noBatch = true;
+    batchStaticGroup(summitGroup, summitGroup, styleManager, false);
     glowMgr.addHalo(summitGroup, new THREE.Vector3(0, 1.7, 0), 3.4, { tone: 'cool', maxOpacity: 0.68 });
 
     const auroraGroup = new THREE.Group();
@@ -1259,10 +1258,6 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       auroraRibbons.push(rib);
     }
     summitGroup.add(auroraGroup);
-
-    const auroraLight = new THREE.PointLight(0x7ef7d4, 0, 20);
-    auroraLight.position.y = 4.6;
-    summitGroup.add(auroraLight);
 
     placeOnSphere(summitGroup, dir, -0.22, 0);
     scene.add(summitGroup);
@@ -1311,7 +1306,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
         activated = true;
         this.activated = true;
         auroraGroup.visible = true;
-        auroraLight.intensity = 2.8;
+        activateSharedWonderLight(dir.clone().multiplyScalar(getTerrainRadius(dir) + 4.4), 0x7ef7d4, 2.8, 20);
       },
     });
   }
@@ -1324,6 +1319,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     const g =
       instantiateBlenderAsset('architecture', 'Landmark_Watchtower', styleManager, { glowMgr }) ||
       new THREE.Group();
+    batchStaticGroup(g, g, styleManager, false);
 
     glowMgr.addHalo(g, new THREE.Vector3(0, 3.88, 0), 4.6, { maxOpacity: 0.90 });
     glowMgr.addNightLight(g, new THREE.Vector3(0, 3.88, 0), 0xffbd66, 3.4, 18);
@@ -1335,10 +1331,6 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     flame.position.set(0, 0.72, 1.72);
     flame.visible = false;
     g.add(flame);
-
-    const fireLight = new THREE.PointLight(0xff9c45, 0, 15);
-    fireLight.position.set(0, 1.15, 1.72);
-    g.add(fireLight);
 
     placeOnSphere(g, dir, -0.20, 0.4);
     scene.add(g);
@@ -1364,7 +1356,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
         activated = true;
         this.activated = true;
         flame.visible = true;
-        fireLight.intensity = 2.8;
+        activateSharedWonderLight(dir.clone().multiplyScalar(getTerrainRadius(dir) + 1.2), 0xff9c45, 2.8, 15);
       },
     });
   }
@@ -1454,6 +1446,8 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       instantiateBlenderAsset('architecture', 'Landmark_Pavilion', styleManager, { glowMgr }) ||
       new THREE.Group();
     const bell = g.getObjectByName('Pavilion_Bell') || new THREE.Group();
+    bell.userData.__noBatch = true;
+    batchStaticGroup(g, g, styleManager, false);
 
     glowMgr.addHalo(g, new THREE.Vector3(0, 3.12, 0), 4.6, { maxOpacity: 0.88 });
     glowMgr.addNightLight(g, new THREE.Vector3(0, 3.3, 0), 0xffcf78, 3.4, 18);
@@ -1574,16 +1568,17 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
 
     const runeStones = [];
     g.traverse((obj) => {
-      if (obj.isMesh && obj.name.startsWith('Rune_Glyph')) runeStones.push(obj);
+      if (obj.isMesh && obj.name.startsWith('Rune_Glyph')) {
+        obj.userData.__noBatch = true;
+        runeStones.push(obj);
+      }
     });
     const prism = g.getObjectByName('Rune_Prism') || new THREE.Group();
+    prism.userData.__noBatch = true;
+    batchStaticGroup(g, g, styleManager, false);
 
     glowMgr.addHalo(g, new THREE.Vector3(0, 1.65, 0), 3.6, { tone: 'cool', maxOpacity: 0.78 });
     glowMgr.addNightLight(g, new THREE.Vector3(0, 1.9, 0), 0xffdc88, 2.4, 15);
-
-    const runeLight = new THREE.PointLight(0xffdc88, 0, 15);
-    runeLight.position.y = 1.9;
-    g.add(runeLight);
 
     placeOnSphere(g, dir, -0.15, 0);
     scene.add(g);
@@ -1620,7 +1615,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       trigger() {
         activated = true;
         this.activated = true;
-        runeLight.intensity = 2.6;
+        activateSharedWonderLight(dir.clone().multiplyScalar(getTerrainRadius(dir) + 1.8), 0xffdc88, 2.6, 15);
         runeStones.forEach((gl) => {
           gl.material.emissiveIntensity = 1.6;
         });
@@ -1736,12 +1731,17 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
   // =========================================================================
   // ENLARGED WALKABLE PIG-SCALE HOUSES (Piggies can walk right inside!)
   // =========================================================================
+  const staticFloraGroup = new THREE.Group();
   for (const hs of HOUSE_SPOTS) {
     const d = hs.dir.clone().normalize();
     if (sampleTerrain(d).isWater) continue;
     const house = makeWalkableHouse(styleManager, glowMgr, hs.roof, animated, true);
     placeOnSphere(house.group, d, -0.02, hs.yaw);
-    scene.add(house.group);
+    if (house.roofGroup) {
+      house.roofGroup.userData.__noBatch = true;
+      batchStaticGroup(house.roofGroup, house.roofGroup, styleManager, false);
+    }
+    staticFloraGroup.add(house.group);
     walkableHouses.push({
       id: hs.id,
       nameZh: hs.nameZh,
@@ -1775,7 +1775,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       if (!sampleTerrain(bDir).isWater) {
         const bench = makeStorybookBench(styleManager);
         placeOnSphere(bench, bDir, -0.02, yaw);
-        scene.add(bench);
+        staticFloraGroup.add(bench);
         addCollider(bDir, 0.62, 'bench');
       }
     }
@@ -1795,9 +1795,10 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
         const stone =
           instantiateBlenderAsset('architecture', 'Prop_SteppingStone', styleManager, {
             scale: 0.88 + (i % 3) * 0.16,
+            castShadow: false,
           }) || new THREE.Group();
         placeOnSphere(stone, pDir, 0.01, i * 0.9);
-        scene.add(stone);
+        staticFloraGroup.add(stone);
       }
     }
   }
@@ -1824,7 +1825,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     if (riverBridges.some((b) => d.distanceTo(b.dir) * WATER_R < 5.6)) return;
     const lamp = makeStorybookLampPost(styleManager, glowMgr, idx % 3 === 0);
     placeOnSphere(lamp, d, -0.08, idx * 1.1);
-    scene.add(lamp);
+    staticFloraGroup.add(lamp);
     addCollider(d, 0.22, 'lamp');
     bridgeExclusionDirs.push(d);
   });
@@ -1876,13 +1877,13 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     if (skyTrain && skyTrain.isNearTrack(d, 6.8)) continue;
     const obj =
       st.type === 'sakura'
-        ? makeJapaneseSakuraTree(styleManager, st.scale, animated)
+        ? makeJapaneseSakuraTree(styleManager, st.scale, sakuraPetalAnchors)
         : st.type === 'willow'
           ? makeRiverWillow(styleManager, st.scale, animated)
           : makeAutumnRedMapleTree(styleManager, st.scale);
     // Offset 0.0 (trunks now extend -0.65 below y=0!) so trunks are ALWAYS clearly visible on slopes!
     placeOnSphere(obj, d, 0.0, rng() * Math.PI * 2);
-    scene.add(obj);
+    staticFloraGroup.add(obj);
     addCollider(d, 0.34, `sig_${st.type}`);
     exclusionDirs.push({ dir: d, minDist: 0.09 });
   }
@@ -1917,80 +1918,82 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     if (nearBank && s.snowFactor < 0.2 && roll < 0.56) {
       const willow = makeRiverWillow(styleManager, 0.92 + rng() * 0.38, animated);
       placeOnSphere(willow, dir, 0.0, rng() * Math.PI * 2);
-      scene.add(willow);
+      staticFloraGroup.add(willow);
       addCollider(dir, 0.30, 'willow');
     } else if (s.snowFactor > 0.30) {
       if (s.elev < 5.0 && roll < 0.72) {
         const pine = makeTallAlpinePine(styleManager, true, 0.95 + rng() * 0.45);
         placeOnSphere(pine, dir, 0.0, rng() * Math.PI * 2);
-        scene.add(pine);
+        staticFloraGroup.add(pine);
         addCollider(dir, 0.30, 'snow_pine');
       } else if (roll < 0.88) {
         const crag = styleManager.makeMesh(
           new THREE.DodecahedronGeometry(0.48 + rng() * 0.36, 0),
-          { color: 0xb6c4d4, useGrain: true, flatShading: true }
+          { color: 0xb6c4d4, useGrain: true, flatShading: true, castShadow: false }
         );
         placeOnSphere(crag, dir, 0.05, rng() * Math.PI * 2);
-        scene.add(crag);
+        staticFloraGroup.add(crag);
         addCollider(dir, 0.46, 'snow_crag');
       }
     } else if (s.kelvinFactor > 0.30 || s.guardFactor > 0.30) {
       if (roll < 0.34) {
         const maple = makeAutumnRedMapleTree(styleManager, 0.88 + rng() * 0.42);
         placeOnSphere(maple, dir, 0.0, rng() * Math.PI * 2);
-        scene.add(maple);
+        staticFloraGroup.add(maple);
         addCollider(dir, 0.30, 'maple');
       } else if (roll < 0.52) {
         const tree = makeTallBroadleafTree(styleManager, roll < 0.43 ? 0xd9ae62 : 0x83ab6e, 0.85 + rng() * 0.44);
         placeOnSphere(tree, dir, 0.0, rng() * Math.PI * 2);
-        scene.add(tree);
+        staticFloraGroup.add(tree);
         addCollider(dir, 0.30, 'broadleaf');
       } else if (roll < 0.74) {
         // Soft low flowering hydrangea bush — passable through grass (NO invisible 2.5m air wall!)
         const shrub = makeTallFloweringShrub(styleManager, 0.9 + rng() * 0.55, 0xffd28a);
+        shrub.traverse((c) => { if (c.isMesh) c.castShadow = false; });
         placeOnSphere(shrub, dir, -0.04, rng() * Math.PI * 2);
-        scene.add(shrub);
+        staticFloraGroup.add(shrub);
       } else if (roll < 0.84) {
         const bale = styleManager.makeMesh(
           new THREE.CylinderGeometry(0.36, 0.36, 0.52, 10),
-          { color: 0xe2c06b, useGrain: true }
+          { color: 0xe2c06b, useGrain: true, castShadow: false }
         );
         bale.rotation.z = Math.PI / 2;
         const holder = new THREE.Group();
         bale.position.y = 0.30;
         holder.add(bale);
         placeOnSphere(holder, dir, -0.02, rng() * Math.PI * 2);
-        scene.add(holder);
+        staticFloraGroup.add(holder);
         addCollider(dir, 0.40, 'hay_bale');
       }
     } else if (s.pineSlopeFactor > 0.30) {
       if (roll < 0.62) {
         const pine = makeTallAlpinePine(styleManager, false, 1.0 + rng() * 0.44);
         placeOnSphere(pine, dir, 0.0, rng() * Math.PI * 2);
-        scene.add(pine);
+        staticFloraGroup.add(pine);
         addCollider(dir, 0.30, 'pine');
       } else if (roll < 0.85) {
         // Soft low flowering hydrangea bush — passable cleanly without phantom wall!
         const shrub = makeTallFloweringShrub(styleManager, 0.95 + rng() * 0.55, 0xd8c7ff);
+        shrub.traverse((c) => { if (c.isMesh) c.castShadow = false; });
         placeOnSphere(shrub, dir, -0.04, rng() * Math.PI * 2);
-        scene.add(shrub);
+        staticFloraGroup.add(shrub);
       }
     } else {
       if (roll < 0.24) {
-        const sakura = makeJapaneseSakuraTree(styleManager, 0.88 + rng() * 0.42, animated);
+        const sakura = makeJapaneseSakuraTree(styleManager, 0.88 + rng() * 0.42, sakuraPetalAnchors);
         placeOnSphere(sakura, dir, 0.0, rng() * Math.PI * 2);
-        scene.add(sakura);
+        staticFloraGroup.add(sakura);
         addCollider(dir, 0.30, 'sakura');
       } else if (roll < 0.44) {
         const col = [0x76ab76, 0x64996e, 0x8eb87a, 0xd8b16a][Math.floor(rng() * 4)];
         const tree = makeTallBroadleafTree(styleManager, col, 0.88 + rng() * 0.46);
         placeOnSphere(tree, dir, 0.0, rng() * Math.PI * 2);
-        scene.add(tree);
+        staticFloraGroup.add(tree);
         addCollider(dir, 0.30, 'broadleaf');
       } else if (roll < 0.58) {
         const pine = makeTallAlpinePine(styleManager, false, 0.92 + rng() * 0.42);
         placeOnSphere(pine, dir, 0.0, rng() * Math.PI * 2);
-        scene.add(pine);
+        staticFloraGroup.add(pine);
         addCollider(dir, 0.30, 'pine');
       } else if (roll < 0.76) {
         // Soft low flowering hydrangea bush — passable cleanly without phantom wall!
@@ -1999,8 +2002,9 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
           0.9 + rng() * 0.58,
           [0xffc7d4, 0xfff0a6, 0xd8c7ff][Math.floor(rng() * 3)]
         );
+        shrub.traverse((c) => { if (c.isMesh) c.castShadow = false; });
         placeOnSphere(shrub, dir, -0.06, rng() * Math.PI * 2);
-        scene.add(shrub);
+        staticFloraGroup.add(shrub);
       } else if (roll < 0.85) {
         const fl = new THREE.Group();
         const fCol = [0xfff08a, 0xffa6c1, 0xffffff, 0xd8c7ff, 0xffd099][Math.floor(rng() * 5)];
@@ -2009,31 +2013,79 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
           const fz = (rng() - 0.5) * 0.78;
           const stem = styleManager.makeMesh(
             new THREE.CylinderGeometry(0.018, 0.022, 0.22, 5),
-            { color: 0x5da363, useGrain: false }
+            { color: 0x5da363, useGrain: false, castShadow: false }
           );
           stem.position.set(fx, 0.11, fz);
           const dot = styleManager.makeMesh(
             new THREE.SphereGeometry(0.095, 8, 8),
-            { color: fCol, useGrain: false }
+            { color: fCol, useGrain: false, castShadow: false }
           );
           dot.position.set(fx, 0.23, fz);
           fl.add(stem, dot);
         }
         placeOnSphere(fl, dir, 0, rng() * Math.PI * 2);
-        scene.add(fl);
+        staticFloraGroup.add(fl);
       } else if (roll < 0.92) {
         const mush = makeFairytaleMushrooms(styleManager, 0.85 + rng() * 0.45);
+        mush.traverse((c) => { if (c.isMesh) c.castShadow = false; });
         placeOnSphere(mush, dir, -0.02, rng() * Math.PI * 2);
-        scene.add(mush);
+        staticFloraGroup.add(mush);
       } else {
         const rock =
           instantiateBlenderAsset('flora', 'Prop_Rock', styleManager, {
             scale: 0.78 + rng() * 0.55,
+            castShadow: false,
           }) || new THREE.Group();
         placeOnSphere(rock, dir, -0.02, rng() * Math.PI * 2);
-        scene.add(rock);
+        staticFloraGroup.add(rock);
       }
     }
+  }
+  // Batch all scattered static flora (including sakura/willow trunks, leaving animated curtains intact!)
+  scene.add(staticFloraGroup);
+  batchStaticGroup(staticFloraGroup, scene, styleManager, true);
+
+  // Single GPU InstancedMesh for ALL falling sakura petals across every sakura tree (~150 draw calls -> 1!)
+  if (sakuraPetalAnchors.length > 0) {
+    const perTree = 5;
+    const petalCount = sakuraPetalAnchors.length * perTree;
+    const petalInst = new THREE.InstancedMesh(
+      new THREE.CircleGeometry(0.075, 5),
+      new THREE.MeshBasicMaterial({ color: 0xffd2e0, side: THREE.DoubleSide, transparent: true, opacity: 0.86 }),
+      petalCount
+    );
+    petalInst.castShadow = false;
+    petalInst.receiveShadow = false;
+    petalInst.frustumCulled = false;
+    scene.add(petalInst);
+
+    const petalSeeds = [];
+    for (const anchor of sakuraPetalAnchors) {
+      anchor.updateMatrixWorld(true);
+      const baseM = anchor.matrixWorld.clone();
+      for (let k = 0; k < perTree; k++) {
+        petalSeeds.push({ baseM, phase: k / perTree + Math.random() * 0.15, rad: 0.68 + (k % 3) * 0.42 });
+      }
+    }
+    const pDummy = new THREE.Object3D();
+    const pLocalMat = new THREE.Matrix4();
+    const pWorldMat = new THREE.Matrix4();
+    animated.push((_dt, t) => {
+      for (let i = 0; i < petalSeeds.length; i++) {
+        const p = petalSeeds[i];
+        const fall = (t * 0.26 + p.phase) % 1;
+        const a = t * 0.8 + p.phase * 6.28;
+        const s = Math.sin(fall * Math.PI);
+        pDummy.position.set(Math.cos(a) * p.rad, 3.0 - fall * 2.7, Math.sin(a) * p.rad);
+        pDummy.rotation.set(t * 2 + p.phase, a, t * 1.5);
+        pDummy.scale.setScalar(0.35 + s * 0.75);
+        pDummy.updateMatrix();
+        pLocalMat.copy(pDummy.matrix);
+        pWorldMat.multiplyMatrices(p.baseM, pLocalMat);
+        petalInst.setMatrixAt(i, pWorldMat);
+      }
+      petalInst.instanceMatrix.needsUpdate = true;
+    });
   }
 
   // =========================================================================
@@ -2041,6 +2093,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
   // (雄伟积雨云 Cumulonimbus / 蓬松层积云 Cumulus / 轻盈高空卷云 Cirrus)
   // =========================================================================
   const cloudOrbitGroup = new THREE.Group();
+  const cloudTempGroup = new THREE.Group();
   const cloudCount = 24;
   for (let i = 0; i < cloudCount; i++) {
     const kind = i % 5; // 0: towering cumulonimbus, 1-2 & 4: cumulus, 3: wispy cirrus
@@ -2075,9 +2128,11 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
     cg.position.copy(cDir).multiplyScalar(PLANET_BASE_R + orbitH);
     cg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), cDir);
     cg.rotateY((i * 1.7) % (Math.PI * 2));
-    cloudOrbitGroup.add(cg);
+    cloudTempGroup.add(cg);
   }
+  cloudOrbitGroup.add(cloudTempGroup);
   scene.add(cloudOrbitGroup);
+  batchStaticGroup(cloudTempGroup, cloudOrbitGroup, styleManager, true);
   animated.push((dt) => {
     cloudOrbitGroup.rotation.y += dt * 0.015;
     cloudOrbitGroup.rotation.z += dt * 0.005;

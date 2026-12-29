@@ -1,14 +1,14 @@
-import {pad} from './airfield.js?v=74';
-import { dressBanks } from './riverbank.js?v=73';
+import {pad} from './airfield.js?v=75';
+import { dressBanks } from './riverbank.js?v=75';
 import { mergeVertices } from '../vendor/BufferGeometryUtils.js';
-import { wash, washGLSL } from './lighting.js?v=73';
+import { wash, washGLSL } from './lighting.js?v=75';
 import * as THREE from '../vendor/three.module.min.js';
 import {
   createGlowSpriteTexture,
   createCrescentMoonTexture,
   createGoldenStarSpriteTexture,
-} from './textures.js?v=73';
-import { getPathFactor } from './paths.js?v=73';
+} from './textures.js?v=75';
+import { getPathFactor } from './paths.js?v=75';
 
 /**
  * Indie-Studio Spherical Planet Terrain, Natural Meandering River,
@@ -906,7 +906,7 @@ export function getMeadowGroundColor(s, dir, target = new THREE.Color()) {
 
 export function buildPlanet(scene, styleManager, lights) {
   // Weld shared vertices before displacement. Preserve UV seams for the paper texture.
-  const shell = new THREE.IcosahedronGeometry(1, 116);
+  const shell = new THREE.IcosahedronGeometry(1, 80);
   const geo = mergeVertices(shell);
   shell.dispose();
   const pos = geo.attributes.position;
@@ -1004,7 +1004,7 @@ export function buildPlanet(scene, styleManager, lights) {
 
   const planetMesh = new THREE.Mesh(geo, toonMat);
   planetMesh.receiveShadow = true;
-  planetMesh.castShadow = true;
+  planetMesh.castShadow = false;
   styleManager.registerMesh(planetMesh, toonMat, stdMat);
   scene.add(planetMesh);
   dressBanks(scene, styleManager, geo, WATER_R, sampleTerrain, ANCHORS.starlightLake);

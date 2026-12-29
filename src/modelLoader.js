@@ -1,6 +1,7 @@
-import { installWash } from './lighting.js?v=73';
+import { installWash } from './lighting.js?v=75';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 
 /**
  * Unified Blender 5.3.1 GLB Asset Bank & 三渲二 (3D-to-2D) Storybook Material Remapper.
@@ -19,6 +20,17 @@ const PACK_URLS = {
 
 const loadedPacks = {};
 const partLookup = {}; // packName -> Map<nodeName, THREE.Object3D>
+const sharedSpecialMats = new Map();
+const sharedOutlineMats = new Map();
+
+function getCachedOutlineMat(colorHex) {
+  let mat = sharedOutlineMats.get(colorHex);
+  if (!mat) {
+    mat = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.BackSide });
+    sharedOutlineMats.set(colorHex, mat);
+  }
+  return mat;
+}
 
 export async function preloadBlenderAssets(onProgress = null) {
   const loader = new GLTFLoader();
@@ -143,44 +155,62 @@ export function instantiateBlenderAsset(packName, nodeName, styleManager, opts =
       }
     }
 
-    // Special translucent crystal glass
+    // Special translucent crystal glass (NO transmission — avoids Three.js full-scene second render pass!)
     if (matName.startsWith('Glass_')) {
-      mesh.material = new THREE.MeshPhysicalMaterial({
-        color: finalHex,
-        transparent: true,
-        opacity: matName.includes('Train') ? 0.20 : 0.27,
-        roughness: 0.08,
-        metalness: 0.04,
-        transmission: 0.32,
-        depthWrite: false,
-      });
+      const glassKey = `glass_${matName.includes('Train') ? 'train' : 'jar'}_${finalHex}`;
+      let gMat = sharedSpecialMats.get(glassKey);
+      if (!gMat) {
+        gMat = new THREE.MeshStandardMaterial({
+          color: finalHex,
+          emissive: 0xdaf2ff,
+          emissiveIntensity: 0.14,
+          transparent: true,
+          opacity: matName.includes('Train') ? 0.22 : 0.28,
+          roughness: 0.08,
+          metalness: 0.12,
+          depthWrite: false,
+        });
+        sharedSpecialMats.set(glassKey, gMat);
+      }
+      mesh.material = gMat;
       mesh.castShadow = false;
       mesh.receiveShadow = false;
       continue;
     }
 
-    // Special hand-painted alpha-cutout willow & pine foliage textures
+    // Special hand-painted alpha-cutout willow & pine foliage textures (cached to avoid duplicate shader programs!)
     if (matName.startsWith('Willow_Curtain')) {
-      mesh.material = installWash(new THREE.MeshToonMaterial({
-        map: styleManager.willowFrondMap,
-        gradientMap: styleManager.gradientMap,
-        alphaTest: 0.28,
-        side: THREE.DoubleSide,
-        color: 0xf4ffea,
-      }), { foliage: true });
+      let wMat = sharedSpecialMats.get('willow');
+      if (!wMat) {
+        wMat = installWash(new THREE.MeshToonMaterial({
+          map: styleManager.willowFrondMap,
+          gradientMap: styleManager.gradientMap,
+          alphaTest: 0.28,
+          side: THREE.DoubleSide,
+          color: 0xf4ffea,
+        }), { foliage: true });
+        sharedSpecialMats.set('willow', wMat);
+      }
+      mesh.material = wMat;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       continue;
     }
     if (matName.startsWith('Pine_Fan') || matName.startsWith('SnowPine_Fan')) {
       const isSnow = matName.startsWith('SnowPine_Fan');
-      mesh.material = installWash(new THREE.MeshToonMaterial({
-        map: isSnow ? styleManager.snowPineBoughMap : styleManager.pineBoughMap,
-        gradientMap: styleManager.gradientMap,
-        alphaTest: 0.34,
-        side: THREE.DoubleSide,
-        color: isSnow ? 0xf2faff : 0xf0ffec,
-      }), { foliage: true });
+      const pKey = isSnow ? 'snow_pine' : 'pine';
+      let pMat = sharedSpecialMats.get(pKey);
+      if (!pMat) {
+        pMat = installWash(new THREE.MeshToonMaterial({
+          map: isSnow ? styleManager.snowPineBoughMap : styleManager.pineBoughMap,
+          gradientMap: styleManager.gradientMap,
+          alphaTest: 0.34,
+          side: THREE.DoubleSide,
+          color: isSnow ? 0xf2faff : 0xf0ffec,
+        }), { foliage: true });
+        sharedSpecialMats.set(pKey, pMat);
+      }
+      mesh.material = pMat;
       mesh.castShadow = castShadow;
       mesh.receiveShadow = receiveShadow;
       continue;
@@ -284,10 +314,7 @@ export function instantiateBlenderAsset(packName, nodeName, styleManager, opts =
       !isEmissive;
 
     if (allowOutline) {
-      const outlineMat = new THREE.MeshBasicMaterial({
-        color: outlineColor,
-        side: THREE.BackSide,
-      });
+      const outlineMat = getCachedOutlineMat(outlineColor);
       outlineMesh = new THREE.Mesh(mesh.geometry, outlineMat);
       outlineMesh.scale.setScalar(1 + outlineThickness);
       outlineMesh.castShadow = false;
@@ -303,4 +330,102 @@ export function instantiateBlenderAsset(packName, nodeName, styleManager, opts =
   }
 
   return clone;
+}
+
+/**
+ * Merges static sub-meshes inside `rootGroup` into frustum-culled batches grouped by
+ * (octant, material, castShadow, receiveShadow, attribute layout) while preserving:
+ * - StyleManager V-mode switching
+ * - Emissive night-glow meshes, sprites, lights, and any `__noBatch` animated subtrees!
+ */
+export function batchStaticGroup(rootGroup, targetParent, styleManager, splitOctants = false) {
+  rootGroup.updateMatrixWorld(true);
+  targetParent.updateMatrixWorld(true);
+  const invTarget = new THREE.Matrix4().copy(targetParent.matrixWorld).invert();
+  const relMat = new THREE.Matrix4();
+  const tmpPos = new THREE.Vector3();
+
+  const buckets = new Map();
+  const mergedMeshes = [];
+
+  function hasNoBatchAncestor(obj) {
+    let cur = obj;
+    while (cur) {
+      if (cur.userData && cur.userData.__noBatch) return true;
+      if (cur === rootGroup) break;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  rootGroup.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry || Array.isArray(obj.material)) return;
+    if (hasNoBatchAncestor(obj)) return;
+    if (obj.userData && obj.userData.__matName && obj.userData.__matName.startsWith('Emissive_')) return;
+    const entry = obj.userData && obj.userData.__styleEntry;
+    if (entry && entry.outlineMesh) return;
+
+    relMat.multiplyMatrices(invTarget, obj.matrixWorld);
+    tmpPos.setFromMatrixPosition(relMat);
+    const oct = splitOctants
+      ? (tmpPos.x >= 0 ? 1 : 0) | (tmpPos.y >= 0 ? 2 : 0) | (tmpPos.z >= 0 ? 4 : 0)
+      : 0;
+
+    const srcGeo = obj.geometry;
+    const hasUV = Boolean(srcGeo.attributes.uv);
+    const hasCol = Boolean(srcGeo.attributes.color);
+    const colSize = hasCol ? srcGeo.attributes.color.itemSize : 0;
+    const matKey = entry ? `${entry.toonMat.id}_${entry.stdMat.id}` : `raw_${obj.material.id}`;
+    const key = `${oct}|${matKey}|${obj.castShadow ? 1 : 0}|${obj.receiveShadow ? 1 : 0}|${hasUV ? 1 : 0}|${colSize}`;
+
+    let g = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+    for (const attrName of Object.keys(g.attributes)) {
+      if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv' && attrName !== 'color') {
+        g.deleteAttribute(attrName);
+      }
+    }
+    if (!g.attributes.normal) g.computeVertexNormals();
+    g.applyMatrix4(relMat);
+
+    if (!buckets.has(key)) {
+      buckets.set(key, {
+        geos: [],
+        entry,
+        rawMat: obj.material,
+        castShadow: obj.castShadow,
+        receiveShadow: obj.receiveShadow,
+      });
+    }
+    buckets.get(key).geos.push(g);
+    mergedMeshes.push(obj);
+  });
+
+  if (mergedMeshes.length === 0) return;
+
+  const toRemoveSet = new Set();
+  for (const m of mergedMeshes) {
+    if (m.userData && m.userData.__styleEntry) toRemoveSet.add(m.userData.__styleEntry);
+    if (m.parent) m.parent.remove(m);
+  }
+  if (toRemoveSet.size > 0) {
+    styleManager.entries = styleManager.entries.filter((e) => !toRemoveSet.has(e));
+  }
+
+  for (const b of buckets.values()) {
+    const merged = mergeGeometries(b.geos, false);
+    for (const g of b.geos) g.dispose();
+    if (!merged) continue;
+    merged.computeBoundingSphere();
+    const mat = b.entry
+      ? (styleManager.mode !== 'clean3d' ? b.entry.toonMat : b.entry.stdMat)
+      : b.rawMat;
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = b.castShadow;
+    mesh.receiveShadow = b.receiveShadow;
+    mesh.frustumCulled = true;
+    if (b.entry) {
+      styleManager.registerMesh(mesh, b.entry.toonMat, b.entry.stdMat);
+    }
+    targetParent.add(mesh);
+  }
 }

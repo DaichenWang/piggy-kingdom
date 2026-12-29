@@ -1,10 +1,10 @@
 import * as T from '../vendor/three.module.min.js';
-import { createTicketPiggy } from './characters.js?v=74';
-import { createNpcGazeController } from './npcGaze.js?v=74';
+import { createTicketPiggy } from './characters.js?v=75';
+import { createNpcGazeController } from './npcGaze.js?v=75';
 import {
   atHub, orient, hub, padHeight,
   RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, RUNWAY_LEN, RUNWAY_CENTER_Z, RUNWAY_WIDTH, PARK_Z,
-} from './airfield.js?v=74';
+} from './airfield.js?v=75';
 
 const v = (...args) => new T.Vector3(...args);
 

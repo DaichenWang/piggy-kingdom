@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { sampleTerrain, WATER_R } from './planet.js?v=74';
-import { getPathFactor } from './paths.js?v=73';
+import { sampleTerrain, WATER_R } from './planet.js?v=75';
+import { getPathFactor } from './paths.js?v=75';
 
 /**
  * Boutique Silky 60fps Topographic Compass Minimap (借鉴《塞尔达旷野之息 / 原神》小地图机制)
@@ -288,8 +288,8 @@ export function createMinimap(canvas, config) {
   const aH = atlas.height;
   const aPix = atlas.pixels;
 
-  // Compact offscreen circular buffer (154×154) upscaled smoothly onto 308×308 EVERY frame at 60 FPS!
-  const bufSize = 154;
+  // Compact offscreen circular buffer (116×116) updated only when player moves (~22 Hz max) for silky 60fps!
+  const bufSize = 116;
   const bufHalf = bufSize * 0.5;
   const bufCanvas = document.createElement('canvas');
   bufCanvas.width = bufSize;
@@ -377,12 +377,19 @@ export function createMinimap(canvas, config) {
     };
   }
 
+  const lastTerrainDir = new THREE.Vector3(99, 99, 99);
+  let lastTerrainTime = -1;
+
   return {
     update(playerDir, playerForward, companionDir, trainPodInfos, catList, isRiding) {
       const frame = getTangentFrame(playerDir);
-
-      // Silky 60fps sub-pixel terrain update EVERY frame — zero snapping, zero mosaic!
-      renderSmoothTerrain(frame);
+      const now = performance.now();
+      // Only re-rasterize the offscreen topographic buffer when player moves (throttled to ~22Hz; icons stay 60fps!)
+      if (playerDir.distanceToSquared(lastTerrainDir) > 1e-6 && now - lastTerrainTime >= 45) {
+        renderSmoothTerrain(frame);
+        lastTerrainDir.copy(playerDir);
+        lastTerrainTime = now;
+      }
 
       ctx.clearRect(0, 0, W, H);
 

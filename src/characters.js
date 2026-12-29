@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { instantiateBlenderAsset } from './modelLoader.js?v=73';
+import { instantiateBlenderAsset } from './modelLoader.js?v=75';
 
 /**
  * Blender 5.3.1 Studio-Sculpted 三渲二 (3D-to-2D) Character Cast for《猪猪国》(Piggy Kingdom)!
@@ -371,6 +371,7 @@ function createClothRig(rootObj, meshName, opts = {}) {
   let lagPos = 0;
   let lagVel = 0;
   let airLift = 0;
+  let idleAccum = 0;
 
   return {
     update(dt, time, speedRatio, velY, isAirborne, strideSin) {
@@ -385,6 +386,15 @@ function createClothRig(rootObj, meshName, opts = {}) {
       // Falling / umbrella-gliding gently lifts the lower hem upward; rising hugs cloth down
       const targetLift = isAirborne ? THREE.MathUtils.clamp(-velY / 8.5, -0.35, 1.0) : 0;
       airLift = THREE.MathUtils.lerp(airLift, targetLift, Math.min(1, dt * 7.5));
+
+      // Throttle CPU vertex uploads to ~30Hz while standing idle (full 60Hz whenever moving or airborne!)
+      if (!isAirborne && speedRatio < 0.05 && Math.abs(lagPos) < 0.04 && Math.abs(airLift) < 0.03) {
+        idleAccum += dt;
+        if (idleAccum < 0.033) return;
+        idleAccum = 0;
+      } else {
+        idleAccum = 0;
+      }
 
       const arr = posAttr.array;
       const waveFreq = 3.2 + speedRatio * 5.0 + Math.abs(airLift) * 2.4;

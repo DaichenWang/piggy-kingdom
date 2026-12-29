@@ -1,16 +1,17 @@
-import { installWash } from './lighting.js?v=73';
+import { installWash } from './lighting.js?v=75';
 import * as THREE from '../vendor/three.module.min.js';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import {
   WATER_R,
   PLANET_BASE_R,
   sampleTerrain,
   getTerrainRadius,
-} from './planet.js?v=74';
-import { createGlowSpriteTexture } from './textures.js?v=73';
-import { registerClearing } from './paths.js?v=73';
-import { createTicketPiggy } from './characters.js?v=74';
-import { createNpcGazeController } from './npcGaze.js?v=74';
-import { instantiateBlenderAsset } from './modelLoader.js?v=73';
+} from './planet.js?v=75';
+import { createGlowSpriteTexture } from './textures.js?v=75';
+import { registerClearing } from './paths.js?v=75';
+import { createTicketPiggy } from './characters.js?v=75';
+import { createNpcGazeController } from './npcGaze.js?v=75';
+import { instantiateBlenderAsset, batchStaticGroup } from './modelLoader.js?v=75';
 
 /**
  * 360° Elevated Busan Haeundae Sky Capsule Train (釜山海云台天空胶囊小火车)
@@ -42,9 +43,16 @@ function makeSkyCapsulePod(styleManager, colorHex, glowTex) {
   let cabinBulb = null;
   pod.traverse((obj) => {
     if (!obj.isMesh) return;
-    if (obj.name.startsWith('Cap_HeadBulb')) headBulbs.push(obj);
-    if (obj.name === 'Cap_CabinLamp') cabinBulb = obj;
+    if (obj.name.startsWith('Cap_HeadBulb')) {
+      obj.userData.__noBatch = true;
+      headBulbs.push(obj);
+    }
+    if (obj.name === 'Cap_CabinLamp') {
+      obj.userData.__noBatch = true;
+      cabinBulb = obj;
+    }
   });
+  batchStaticGroup(pod, pod, styleManager, false);
   if (!cabinBulb) {
     cabinBulb = { material: { emissiveIntensity: 0.8 } };
   }
@@ -190,6 +198,8 @@ function makeSkyStationWithTicketBooth(styleManager, glowTex, trackHeightAboveGr
   });
 
   const lampBulb = booth.getObjectByName('TB_Lantern') || { material: { emissiveIntensity: 0.7 } };
+  if (lampBulb.userData) lampBulb.userData.__noBatch = true;
+  ticketPiggy.root.userData.__noBatch = true;
 
   const halo = new THREE.Sprite(
     new THREE.SpriteMaterial({
@@ -205,6 +215,7 @@ function makeSkyStationWithTicketBooth(styleManager, glowTex, trackHeightAboveGr
   booth.add(halo);
 
   g.add(booth);
+  batchStaticGroup(g, g, styleManager, false);
 
   return { group: g, lampBulb, halo, ticketPiggy, ticketGaze, deckH, platW: 5.5, platD };
 }
@@ -329,8 +340,16 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
   tieInst.instanceMatrix.needsUpdate = true;
   trackGroup.add(tieInst);
 
-  // 2. 30 Slender hand-dressed cream-stone viaduct support pillars
+  // 2. 30 Slender hand-dressed cream-stone viaduct support pillars (batched into 2 draw calls instead of 60!)
   const pillarCount = 30;
+  const pillarGeos = [];
+  const capGeos = [];
+  const upVec = new THREE.Vector3(0, 1, 0);
+  const pMat4 = new THREE.Matrix4();
+  const pPos = new THREE.Vector3();
+  const pQuat = new THREE.Quaternion();
+  const pScale = new THREE.Vector3(1, 1, 1);
+
   for (let i = 0; i < pillarCount; i++) {
     const theta = (i / pillarCount) * Math.PI * 2;
     const s = sampleTrack(theta);
@@ -339,27 +358,36 @@ export function buildSkyCapsuleTrain(scene, styleManager, colliders = []) {
     const botR = groundR - 1.3;
     const h = Math.max(1.2, topR - botR);
 
-    const pillar = styleManager.makeMesh(
-      new THREE.CylinderGeometry(0.22, 0.30, h, 9),
-      { color: 0xe6dcc8, customMap: styleManager.stoneMasonryMap }
-    );
-    pillar.position.copy(s.dir).multiplyScalar(botR + h * 0.5);
-    pillar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), s.dir);
-    trackGroup.add(pillar);
+    const pg = new THREE.CylinderGeometry(0.22, 0.30, h, 9).toNonIndexed();
+    pPos.copy(s.dir).multiplyScalar(botR + h * 0.5);
+    pQuat.setFromUnitVectors(upVec, s.dir);
+    pMat4.compose(pPos, pQuat, pScale);
+    pg.applyMatrix4(pMat4);
+    pillarGeos.push(pg);
 
-    const cap = styleManager.makeMesh(
-      new THREE.BoxGeometry(0.55, 0.24, 1.15),
-      { color: 0xd9ceba, customMap: styleManager.stoneMasonryMap }
-    );
-    cap.position.copy(s.dir).multiplyScalar(topR - 0.06);
+    const cg = new THREE.BoxGeometry(0.55, 0.24, 1.15).toNonIndexed();
+    pPos.copy(s.dir).multiplyScalar(topR - 0.06);
     basisMat.makeBasis(s.forward, s.up, s.side);
-    cap.quaternion.setFromRotationMatrix(basisMat);
-    trackGroup.add(cap);
+    pQuat.setFromRotationMatrix(basisMat);
+    pMat4.compose(pPos, pQuat, pScale);
+    cg.applyMatrix4(pMat4);
+    capGeos.push(cg);
 
     colliders.push({ dir: s.dir.clone(), radius: 0.34, label: 'train_pillar' });
     if (!sampleTerrain(s.dir).isWater) {
       registerClearing(s.dir, 0.022);
     }
+  }
+
+  const mergedPillars = mergeGeometries(pillarGeos, false);
+  for (const g of pillarGeos) g.dispose();
+  if (mergedPillars) {
+    trackGroup.add(styleManager.makeMesh(mergedPillars, { color: 0xe6dcc8, customMap: styleManager.stoneMasonryMap }));
+  }
+  const mergedCaps = mergeGeometries(capGeos, false);
+  for (const g of capGeos) g.dispose();
+  if (mergedCaps) {
+    trackGroup.add(styleManager.makeMesh(mergedCaps, { color: 0xd9ceba, customMap: styleManager.stoneMasonryMap }));
   }
 
   scene.add(trackGroup);

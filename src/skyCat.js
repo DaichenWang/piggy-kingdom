@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=73';
+import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=75';
 
 /**
  * 「天上掉猫猫」Romantic Lucky Sky-Kitty Meteor Event:
@@ -11,16 +11,15 @@ import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textur
 function createTranslucentStarlightKitty() {
   const kitty = new THREE.Group();
 
-  // Ethereal translucent crystal/starlight jelly material (clearly non-solid, dreamy & glowing!)
-  const bodyMat = new THREE.MeshPhysicalMaterial({
+  // Ethereal translucent crystal/starlight jelly material (no transmission pass — smooth 60fps!)
+  const bodyMat = new THREE.MeshStandardMaterial({
     color: 0xfff0f8,
     emissive: 0xffc89e,
-    emissiveIntensity: 0.58,
+    emissiveIntensity: 0.62,
     transparent: true,
     opacity: 0.56,
-    roughness: 0.12,
-    metalness: 0.02,
-    transmission: 0.42,
+    roughness: 0.14,
+    metalness: 0.04,
     depthWrite: false,
   });
 
