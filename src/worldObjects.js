@@ -1,7 +1,7 @@
 
-import { makeLiberty } from './liberty.js?v=76';
+import { makeLiberty } from './liberty.js?v=77';
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=76';
+import { createGlowSpriteTexture } from './textures.js?v=77';
 import {
   ANCHORS,
   WATER_R,
@@ -10,11 +10,11 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=76';
-import { HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=76';
-import { createMouseChef, createNaiwa } from './characters.js?v=76';
-import { createNpcGazeController } from './npcGaze.js?v=76';
-import { instantiateBlenderAsset, batchStaticGroup } from './modelLoader.js?v=76';
+} from './planet.js?v=77';
+import { routes, HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=77';
+import { createMouseChef, createNaiwa } from './characters.js?v=77';
+import { createNpcGazeController } from './npcGaze.js?v=77';
+import { instantiateBlenderAsset, batchStaticGroup } from './modelLoader.js?v=77';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -449,12 +449,11 @@ function measureBridgeBanks(centerDir, acrossDir, length) {
   return { leftH: sampleBankH(-1), rightH: sampleBankH(1) };
 }
 
-// (NPC villagers removed — only Piggy Queen & Piggy General inhabit the planet!)
 
 /**
  * Exact signed-contour river crossing finder.
  */
-function findExactRiverCrossing(approxDir) {
+export function findExactRiverCrossing(approxDir) {
   let cur = approxDir.clone().normalize();
   for (let iter = 0; iter < 16; iter++) {
     const val = getSignedRiverMetric(cur);
@@ -1780,55 +1779,62 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       }
     }
 
-    // Winding warm cream cobblestone stepping-stone path from Royal Hills -> Main River Bridge -> Kelvin Grove!
-    const pathRoutes = [
-      [new THREE.Vector3(-0.04, 0.994, 0.07).normalize(), riverBridges[0].dir.clone().addScaledVector(riverBridges[0].acrossDir, -0.14).normalize(), 13],
-      [new THREE.Vector3(-0.04, 0.994, 0.07).normalize(), ANCHORS.kelvinGrove.clone().lerp(ANCHORS.royalHills, 0.16).normalize(), 16],
-      [new THREE.Vector3(-0.04, 0.994, 0.07).normalize(), ANCHORS.guardianPass.clone().lerp(ANCHORS.royalHills, 0.18).normalize(), 14],
-    ];
-    for (const [startD, endD, count] of pathRoutes) {
-      for (let i = 1; i < count; i++) {
-        const t = i / count;
-        const pDir = startD.clone().lerp(endD, t).normalize();
-        const s = sampleTerrain(pDir);
-        if (s.isWater || s.radius < WATER_R + 0.22) continue;
-        const stone =
-          instantiateBlenderAsset('architecture', 'Prop_SteppingStone', styleManager, {
-            scale: 0.88 + (i % 3) * 0.16,
-            castShadow: false,
-          }) || new THREE.Group();
-        placeOnSphere(stone, pDir, 0.01, i * 0.9);
-        staticFloraGroup.add(stone);
+    // Low, irregular river stones. One instanced draw for the entire network.
+    const stones=[];
+    const lampSites=[];
+    const up=new THREE.Vector3(0,1,0);
+    routes.forEach((line,route)=>{
+      const airport=route===routes.length-1;
+      let distance=0, nextLamp=route===0?4:7;
+      for(let i=1;i<line.length;i++){
+        const d=line[i],tangent=d.clone().sub(line[i-1]).normalize();
+        distance+=d.distanceTo(line[i-1])*34;
+        const side=d.clone().cross(tangent).normalize();
+        const nearBridge=riverBridges.some(b=>d.distanceTo(b.dir)*WATER_R<5.34);
+        if(nearBridge||sampleTerrain(d).isWater)continue;
+        const yaw=Math.atan2(tangent.dot(new THREE.Vector3(1,0,0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up,d))),tangent.dot(new THREE.Vector3(0,0,1).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up,d))));
+        for(let j=airport?-2:-1;j<=(airport?2:1);j++){
+          const dv=d.clone().addScaledVector(side,(j*.39+.05*Math.sin(i*61+j))/34).normalize();
+          const sample=sampleTerrain(dv);
+          if(sample.isWater)continue;
+          const obj=new THREE.Object3D();
+          placeOnSphere(obj,dv,.021,yaw+.26*Math.sin(21*i+13*j));
+          obj.scale.set(.205+.034*Math.cos(i*17+j),.048,.305+.06*Math.sin(i+j*2));
+          obj.updateMatrix();stones.push([obj.matrix,airport?0xeac992:0xd9bd95]);
+        }
+        if(distance<nextLamp || sampleTerrain(d).airfield?.mask>.8)continue;
+        for(const sign of [1,-1]){
+          const ld=d.clone().addScaledVector(side,sign*.053).normalize();
+          if(sampleTerrain(ld).isWater || lampSites.some(q=>ld.distanceTo(q)*34<5.6) ||
+            colliders.some(c=>c.dir.distanceTo(ld)*34<c.radius+.94) || getPathFactor(ld)>.38)continue;
+          const lamp=makeStorybookLampPost(styleManager,glowMgr,lampSites.length<3);
+          // Airport lamps carry a petrol-blue enamel pennant and a brass directional chevron.
+          if(airport){
+            const enamel=styleManager.makeMesh(new THREE.BoxGeometry(.52,.33,.065),{color:0x255d67});
+            enamel.position.set(.23,1.51,0);
+            lamp.add(enamel);
+            for(const flip of [-1,1]){
+              const stripe=styleManager.makeMesh(new THREE.BoxGeometry(.15,.038,.077),{color:0xffd38a});
+              stripe.position.set(.236,1.51+flip*.045,0);stripe.rotation.z=-flip*.68;
+              lamp.add(stripe);
+            }
+          }
+          placeOnSphere(lamp,ld,-.045,yaw+(sign>0?Math.PI:0));
+          staticFloraGroup.add(lamp);
+          lampSites.push(ld); addCollider(ld,.22,'lamp'); bridgeExclusionDirs.push(ld);
+          nextLamp=distance+(airport?7:9);
+          break;
+        }
       }
-    }
+    });
+    const paving=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),
+      new THREE.MeshStandardMaterial({roughness:.96}),stones.length);
+    stones.forEach(([m,c],i)=>{
+      paving.setMatrixAt(i,m);
+      paving.setColorAt(i,new THREE.Color(c).multiplyScalar(.79+.18*Math.cos(i*19)));
+    });
+    paving.receiveShadow=true; scene.add(paving);
   }
-
-  // Scatter warm glowing storybook streetlamps along key scenic hills & pathways!
-  const lampDirs = [
-    new THREE.Vector3(0.06, 0.985, 0.16),
-    new THREE.Vector3(-0.14, 0.97, 0.20),
-    new THREE.Vector3(0.24, 0.89, 0.38),
-    new THREE.Vector3(-0.48, 0.78, 0.39),
-    new THREE.Vector3(-0.74, 0.36, 0.56),
-    new THREE.Vector3(-0.90, 0.18, 0.39),
-    new THREE.Vector3(-0.42, 0.64, -0.64),
-    new THREE.Vector3(-0.56, -0.35, 0.75),
-    new THREE.Vector3(0.68, 0.42, 0.60),
-    new THREE.Vector3(0.72, 0.34, -0.60),
-    new THREE.Vector3(0.18, -0.86, 0.48),
-    new THREE.Vector3(-0.24, -0.84, -0.48),
-  ];
-  lampDirs.forEach((ld, idx) => {
-    const d = ld.clone().normalize();
-    if (sampleTerrain(d).isWater) return;
-    // Never place a streetlamp right on top of a bridge entry ramp!
-    if (riverBridges.some((b) => d.distanceTo(b.dir) * WATER_R < 5.6)) return;
-    const lamp = makeStorybookLampPost(styleManager, glowMgr, idx % 3 === 0);
-    placeOnSphere(lamp, d, -0.08, idx * 1.1);
-    staticFloraGroup.add(lamp);
-    addCollider(d, 0.22, 'lamp');
-    bridgeExclusionDirs.push(d);
-  });
 
   // =========================================================================
   // REGIONAL FOUR-SEASON FLORA (樱花树、秋日红枫、春日垂柳、高灌木丛、高大松林)

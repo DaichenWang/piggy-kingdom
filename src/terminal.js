@@ -1,10 +1,10 @@
 import * as T from '../vendor/three.module.min.js';
-import { createTicketPiggy } from './characters.js?v=76';
-import { createNpcGazeController } from './npcGaze.js?v=76';
+import { createTicketPiggy } from './characters.js?v=77';
+import { createNpcGazeController } from './npcGaze.js?v=77';
 import {
   atHub, orient, hub, padHeight,
   RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, RUNWAY_LEN, RUNWAY_CENTER_Z, RUNWAY_WIDTH, PARK_Z,
-} from './airfield.js?v=76';
+} from './airfield.js?v=77';
 
 const v = (...args) => new T.Vector3(...args);
 
@@ -407,6 +407,15 @@ export function airport(scene, assets, style, world, localPlacement = null) {
     plane.add(m);
     return m;
   });
+  // Spinner caps, navigation lenses and a soft propeller disc during flight.
+  for(const [i,rotor] of rotors.entries()){
+    const cap=new T.Mesh(new T.SphereGeometry(.115,16,10),new T.MeshStandardMaterial({color:0xe9b560,metalness:.38}));
+    cap.scale.z=1.5; cap.position.z=.09;rotor.add(cap);
+    const lens=new T.Mesh(new T.SphereGeometry(.058,10,8),new T.MeshBasicMaterial({color:i?0x82ffc7:0xff5848}));
+    lens.position.set((i?1:-1)*1.31,1.81,1.03);plane.add(lens);
+    const disc=new T.Mesh(new T.RingGeometry(.14,.78,36),new T.MeshBasicMaterial({color:0xffedc5,transparent:true,opacity:.092,depthWrite:false,side:T.DoubleSide}));
+    disc.position.copy(rotor.position);disc.name='propWash';disc.visible=false;plane.add(disc);
+  }
   const metalPBR = style ? style.getPBRSet(style.brushedMetalMap) : null;
   const stuccoPBR = style ? style.getPBRSet(style.plasterStuccoMap) : null;
   for (const obj of [plane, term]) {

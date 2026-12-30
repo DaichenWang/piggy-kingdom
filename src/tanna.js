@@ -1,8 +1,9 @@
+import {onRoute} from './tannaRoute.js?v=77';
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { eruption, YASUR_Z } from './yasur.js?v=76';
-import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=76';
-import { createStorybookEnvMap } from './textures.js?v=76';
+import { eruption, YASUR_Z } from './yasur.js?v=77';
+import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=77';
+import { createStorybookEnvMap } from './textures.js?v=77';
 
 const { sin, cos, hypot, atan2, exp, abs, max, min } = Math;
 const { smoothstep: S, lerp } = T.MathUtils;
@@ -10,16 +11,16 @@ const color = c => new T.Color(c);
 const pi = Math.PI;
 
 // Expanded Tanna Island globe & landmark layout
-export const ISLAND_RADIUS = 34;
+export const ISLAND_RADIUS = 49;
 export const TANNA_AIRPORT = { x: 4.6, y: 0.24, z: 12.6, scale: 0.74 };
 export const RESORT_ANCHOR = { x: -12.8, z: 9.2 };
 export const JETTY_SPEC = { xMin: -26.4, xMax: -17.8, z: 8.4, halfW: 0.92, deckY: 0.24 };
 
 // Flatten the inner reef while retaining a curved ocean horizon for globe overview.
 export const sea = r => lerp(
-  -.88 - .0016 * r * r - .10 * max(0, r - 25.5) ** 2,
+  -.88 - .0016 * min(26,r) ** 2 - .12 * max(0,r-42) ** 2,
   Math.sqrt(max(0, ISLAND_RADIUS * ISLAND_RADIUS - r * r)) - ISLAND_RADIUS + 8.2,
-  S(r, 25.2, 30.2)
+  S(r, 42, 47.5)
 );
 
 const rim = (x, z) => hypot(x * .9, z - YASUR_Z);
@@ -36,7 +37,7 @@ export function coast(x, z) {
   const airportHeadland = 2.65 * exp(-((angleDiff(a, 1.18) / 0.42) ** 2));
   const resortCove = -0.85 * exp(-((angleDiff(a, 2.74) / 0.36) ** 2));
   const eastBeachSweep = 1.45 * exp(-((angleDiff(a, 0.24) / 0.45) ** 2));
-  return 23.6 + 1.35 * sin(5 * a) + .62 * cos(9 * a) + .24 * sin(16 * a) + 1.75 * cos(2 * a + pi) + airportHeadland + resortCove + eastBeachSweep;
+  return 23.6 + 17.5 * S(-sin(a), .04, .88) + 1.35 * sin(5 * a) + .62 * cos(9 * a) + .24 * sin(16 * a) + 1.75 * cos(2 * a + pi) + airportHeadland + resortCove + eastBeachSweep;
 }
 
 function airportStripMask(x, z) {
@@ -64,7 +65,7 @@ function evalTerrain(x, z, tint, includeMicro) {
   const macroGully = sin(12 * a + .6 * sin(5 * a) + .25 * q);
   const fineGully = sin(19 * a + .8 * sin(6 * a) + .4 * q) + .56 * sin(43 * a - .35 * q) + .34 * sin(82 * a + q);
 
-  const plain = S(x, 4.5, 11.0) * (1 - S(abs(z + 4.8), 3.6, 8.2));
+  const plain = S(x, 4.5, 11.0) * (1 - S(abs(z + 22.8), 3.6, 8.2));
   const ash = (1 - S(q + .20 * sin(x * 1.4) + .16 * cos(z * 2.1) - 4.6 * plain, 9.6, 11.6)) * S(d, -.2, 2.2);
   const lip = 4.62 + .24 * sin(a * 4) + .12 * cos(a * 7);
   const vent = min(hypot(x + 1.62, z - (YASUR_Z + .24)), hypot(x - 1.66, z - (YASUR_Z - .24)));
@@ -80,6 +81,9 @@ function evalTerrain(x, z, tint, includeMicro) {
   const beach = sea(r) + .048 + d * beachSlope;
   let h = lerp(beach, 1.06 + .20 * sin(x * .85) * cos(z * .7) + .34 * sin(x * .6 + z * .32), S(d, .25, 8.2));
 
+  // The northern ridge rises between the palms and the ash field.
+  const hills = S(-z,0,9) * S(d,2,8) * (1-S(-z,13,20));
+  h += hills * (1.45 + 1.15*sin(.33*x+.24*z) + .48*cos(.57*z));
   const volcanoMacro =
     lerp(1.52 + 1.16 * S(vent, .34, 1.51), ridgeSmooth + 1.24, wall) * slope +
     (1 - slope) * (.66 + .09 * sin(x * .7 + z * .7) + .04 * cos(z * 2.5 + sin(x)));
@@ -102,7 +106,7 @@ function evalTerrain(x, z, tint, includeMicro) {
   h = lerp(h, .14, strip * S(27.8 - r, 0, 1.8));
 
   // Drop offshore seabed smoothly below ocean sphere
-  h -= S(r, 27.6, 29.8) * 10.5 + S(-d, .35, 2.4) * .95 * (1 - strip);
+  h -= S(r, 43.0, 45.7) * 10.5 + S(-d, .35, 2.4) * .95 * (1 - strip);
 
   if (tint) {
     // East/North volcanic black sand vs West/Southwest sunlit coral-cream beach!
@@ -123,6 +127,7 @@ function evalTerrain(x, z, tint, includeMicro) {
     c.lerp(color(0xff5221), 1 - S(vent, .5, 1.18));
     c.multiplyScalar(1 + .092 * fineGully + .095 * grain + .04 * sin(q * 24 + fineGully));
     tint.lerp(c, ash).multiplyScalar(.96 + .04 * sin(x * 8 + z * 2));
+    if(onRoute(x,z,.25)) tint.lerp(color(0xc99965),.68);
   }
   return h;
 }
@@ -177,7 +182,7 @@ export function isWalkable(x, z) {
   if (onJetty) return true;
 
   const r = hypot(x, z);
-  if (r > 28.4) return false;
+  if (r > 43.5) return false;
   if (distanceToRim(x, z) <= 4.66) return false;
   if (walkTerrain(x, z) <= sea(r) + .085) return false;
 
@@ -197,16 +202,22 @@ export function isWalkable(x, z) {
   return true;
 }
 
+export function cameraRoof(x,z) {
+  if(RESORT_BURES.some(b=>hypot(x-b.x,z-b.z)<2.05*b.scale)) return 4.5;
+  if(abs(x-PAVILION_POS.x)<2.65 && abs(z-PAVILION_POS.z)<2.12) return 6.25;
+  return 0;
+}
+
 export function getTannaZone(x, z) {
   const lx = (x - TANNA_AIRPORT.x) / TANNA_AIRPORT.scale;
   const lz = (z - TANNA_AIRPORT.z) / TANNA_AIRPORT.scale;
   if (hypot(lx + 2.3, lz - 1.5) < 4.4) return 'gate';
   const r = distanceToRim(x, z);
-  if (r < 6.6) return 'rim';
-  if (x <= JETTY_SPEC.xMax + 0.6 && abs(z - JETTY_SPEC.z) < 1.8) return 'jetty';
+  if (r < 5.32) return 'rim';
+  if (x <= JETTY_SPEC.xMax + 0.05 && abs(z - JETTY_SPEC.z) < 1.8) return 'jetty';
   if (x < -6.2 && x > -18.5 && z > 0.5 && z < 16.5) return 'resort';
   if (x <= -17.0 && z > -4 && z < 17) return 'coral_beach';
-  if (r < 10.6 || (x > 7.5 && z < 0.5 && z > -12.5)) return 'plains';
+  if (r < 10.6 || (x > 7.5 && z < -16 && z > -30)) return 'plains';
   if (x > 14.5 && walkTerrain(x, z) < -0.3) return 'black_beach';
   return 'jungle';
 }
@@ -609,23 +620,24 @@ export function tanna(styleManager = null, renderer = null) {
 
   scene.add(sun, coolFill, new T.HemisphereLight(0xa4bae4, 0x4c4266, 0.84));
 
+  const lightPhase={value:0};
   const sky = new T.Mesh(
     new T.SphereGeometry(185, 40, 24),
     new T.ShaderMaterial({
-      side: T.BackSide,
+      uniforms:{dusk:lightPhase}, side: T.BackSide,
       depthWrite: false,
       vertexShader: 'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 dir;
+      fragmentShader: `uniform float dusk; varying vec3 dir;
       void main(){vec3 d=normalize(dir);float l=distance(d,normalize(vec3(-.65,.24,-1.)));
       vec3 sky=mix(vec3(1.,.64,.39),vec3(.092,.39,.65),smoothstep(-.1,.65,d.y));
-      gl_FragColor=vec4(sky+vec3(1.,.71,.31)*(.17/(l+.11)+2.*(1.-smoothstep(.067,.072,l))),1.);
+      sky=mix(sky,vec3(.012,.021,.085),dusk); gl_FragColor=vec4(sky+(1.-dusk)*vec3(1.,.71,.31)*(.17/(l+.11)+2.*(1.-smoothstep(.067,.072,l))),1.);
       #include <colorspace_fragment>
       }`,
     })
   );
   scene.add(sky);
 
-  const land = new T.PlaneGeometry(62, 62, 200, 200).rotateX(-pi / 2);
+  const land = new T.PlaneGeometry(92, 92, 280, 280).rotateX(-pi / 2);
   const p = land.attributes.position;
   const colors = [], c = new T.Color();
   for (let i = 0; i < p.count; i++) {
@@ -636,7 +648,7 @@ export function tanna(styleManager = null, renderer = null) {
   const ix = land.index.array, faces = [];
   for (let j = 0; j < ix.length; j += 3) {
     const k = ix[j];
-    if (hypot(p.getX(k), p.getZ(k)) < 29.8) faces.push(k, ix[j + 1], ix[j + 2]);
+    if (hypot(p.getX(k), p.getZ(k)) < 45.7) faces.push(k, ix[j + 1], ix[j + 2]);
   }
   land.setIndex(faces);
   land.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
@@ -660,15 +672,15 @@ export function tanna(styleManager = null, renderer = null) {
   const ocean = new T.Mesh(
     new T.SphereGeometry(ISLAND_RADIUS, 96, 64),
     new T.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
+      uniforms: { time: { value: 0 }, dusk:lightPhase },
       vertexShader: 'varying vec3 v; varying vec3 vW; void main(){ v=position; vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform float time; varying vec3 v; varying vec3 vW;
+      fragmentShader: `uniform float dusk; uniform float time; varying vec3 v; varying vec3 vW;
       void main(){
         float a = atan(v.z, v.x), r = length(v.xz);
         float ah = atan(sin(a - 1.18), cos(a - 1.18));
         float rc = atan(sin(a - 2.74), cos(a - 2.74));
         float eb = atan(sin(a - 0.24), cos(a - 0.24));
-        float coastR = 23.6 + 1.35*sin(5.*a) + .62*cos(9.*a) + .24*sin(16.*a) - 1.75*cos(2.*a)
+        float coastR = 23.6 + 17.5*smoothstep(.04,.88,-sin(a)) + 1.35*sin(5.*a) + .62*cos(9.*a) + .24*sin(16.*a) - 1.75*cos(2.*a)
           + 2.65*exp(-pow(ah/0.42, 2.0)) - 0.85*exp(-pow(rc/0.36, 2.0)) + 1.45*exp(-pow(eb/0.45, 2.0));
         float d = r - coastR;
         float k = sin(v.z*11.+sin(v.x*1.8+v.z)+time*1.5) + sin(v.x*3.6+v.z*5.4-time);
@@ -690,7 +702,7 @@ export function tanna(styleManager = null, renderer = null) {
         c *= .64 + .36*max(0., dot(n, sunD));
         c = mix(c, vec3(0.76, 0.82, 0.95), fresnel * 0.34);
         c += vec3(1.0, 0.88, 0.64) * spec * 1.15;
-        gl_FragColor = vec4(c, 1.);
+        gl_FragColor = vec4(c*(1.-.78*dusk), 1.);
         #include <colorspace_fragment>
       }`,
     })
@@ -727,11 +739,11 @@ export function tanna(styleManager = null, renderer = null) {
   }
   leaf.computeVertexNormals();
 
-  for (let i = 0; i < 5200; i++) {
-    const x = rand() * 54 - 27, z = rand() * 54 - 27;
+  for (let i = 0; i < 7600; i++) {
+    const x = rand() * 76 - 38, z = rand() * 72 - 44;
     const y = walkTerrain(x, z), q = rim(x, z);
     const shoreDist = coast(x, z) - hypot(x, z);
-    if (shoreDist < .45 || q < 2.2) continue;
+    if (onRoute(x,z,1.25) || shoreDist < .45 || q < 2.2) continue;
 
     // Clear the extended airport plaza, runway, approach corridors & east-side runway camera dolly lane!
     if (airportStripMask(x, z) > 0.04) continue;
@@ -745,7 +757,7 @@ export function tanna(styleManager = null, renderer = null) {
     const onBoardwalk = x > -9.2 && x < 1.6 && z > 8.2 && z < 13.8;
     if (inResortCore || onBoardwalk) continue;
 
-    if (q < 10.6 || (x > 7 && z > -13 && z < 1)) {
+    if (q < 10.6 || (x > 7 && z > -31 && z < -16)) {
       const s = .02 + rand() ** 5 * (q > 8.5 ? .14 : .28);
       put('stone', rand() < .55 ? 0x514851 : 0x756663, x, terrain(x, z), z, s, s * .56, s * .72, rand() * 6, rand());
       continue;
@@ -837,6 +849,32 @@ export function tanna(styleManager = null, renderer = null) {
     scene.add(m);
   }
 
+  // Dither only foreground foliage / buildings between the camera and the subject.
+  // A view-space capsule also works for instanced palms and merged roof meshes.
+  const focus={value:new T.Vector3(0,0,1)}, clearance={value:0};
+  const configured=new Set();
+  function screenObstacles(obj){
+    if(!obj.isMesh || !obj.material?.isMeshStandardMaterial || configured.has(obj.material))return;
+    configured.add(obj.material);
+    obj.material.onBeforeCompile=shader=>{
+      shader.uniforms.subjectView=focus;
+      shader.uniforms.clearance=clearance;
+      shader.fragmentShader='uniform vec3 subjectView; uniform float clearance;\n'+shader.fragmentShader;
+      shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
+        #include <clipping_planes_fragment>
+        if(clearance>0.0){
+          float u=dot(-vViewPosition,subjectView)/max(.01,dot(subjectView,subjectView));
+          if(u>0.0 && u<.98){
+            float d=length(-vViewPosition-u*subjectView);
+            float f=smoothstep(.65,1.,d/(clearance*(.43+.57*u)));
+            if(f<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))) discard;
+          }
+        }`);
+    };
+    obj.material.customProgramCacheKey=()=>'foreground-clearance-77';
+  }
+  resort.group.traverse(screenObstacles);
+  for(const name of ['stone','trunk','leaf'])screenObstacles(scene.getObjectByName(name));
   const volcano = eruption(scene);
   const starPts = [];
   for (let i = 0; i < 2200; i++) {
@@ -854,10 +892,32 @@ export function tanna(styleManager = null, renderer = null) {
   return {
     scene,
     volcano,
+    clearSight(cam,point,radius=0){
+      clearance.value=radius;
+      if(point){cam.updateMatrixWorld();focus.value.copy(point).applyMatrix4(cam.matrixWorldInverse);}
+    },
+    style(mode) {
+      const clean=mode==='clean3d',paint=mode==='paint';
+      groundMat.normalScale.setScalar(clean?.72:paint?.26:.05);
+      groundMat.roughness=clean?.69:.97;
+      groundMat.color.set(clean?0xffffff:paint?0xfff7eb:0xffedd2);
+      haze.density=paint?.0115:clean?.006:.015;
+    },
+    setPhase(i) {
+      const night=[.17,0,.35,.97][i];
+      lightPhase.value=night;
+      sun.intensity=[1.85,2.65,1.45,.32][i];
+      sun.color.set([0xffd9b4,0xfff4dc,0xffa36a,0x95baff][i]);
+      sun.position.set([-32,-12,28,14][i],[18,39,15,28][i],12);
+      coolFill.intensity=.82-.43*night;
+      scene.environmentIntensity=.88-.62*night;
+      haze.color.set([0xf7d5bf,0xbedfee,0xfbb381,0x29335c][i]);
+      stars.visible=i===3;
+    },
     overview(on) {
       scene.fog = on ? null : haze;
       sky.visible = !on;
-      stars.visible = on;
+      stars.visible = on || lightPhase.value>.9;
       scene.getObjectByName('cloud').visible = !on;
       scene.background.set(on ? 0x172c4a : 0xf8d5b0);
     },

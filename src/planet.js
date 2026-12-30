@@ -1,14 +1,15 @@
-import {pad} from './airfield.js?v=76';
-import { dressBanks } from './riverbank.js?v=76';
+import {grading} from './courtSite.js?v=77';
+import {pad} from './airfield.js?v=77';
+import { dressBanks } from './riverbank.js?v=77';
 import { mergeVertices } from '../vendor/BufferGeometryUtils.js';
-import { wash, washGLSL } from './lighting.js?v=76';
+import { wash, washGLSL } from './lighting.js?v=77';
 import * as THREE from '../vendor/three.module.min.js';
 import {
   createGlowSpriteTexture,
   createCrescentMoonTexture,
   createGoldenStarSpriteTexture,
-} from './textures.js?v=76';
-import { getPathFactor } from './paths.js?v=76';
+} from './textures.js?v=77';
+import { getPathFactor } from './paths.js?v=77';
 
 /**
  * Indie-Studio Spherical Planet Terrain, Natural Meandering River,
@@ -251,6 +252,8 @@ export function sampleTerrain(dir) {
     elev += margin * floodplainMask * islandSafe * (.062 * cove - .39 * h);
   }
 
+  const court=grading(dir);
+  if(court)elev+=(court.r-PLANET_BASE_R-elev)*court.mask;
   const airfield = pad(dir);
   if (airfield) elev += (airfield.r - PLANET_BASE_R - elev) * airfield.mask;
   const radius = PLANET_BASE_R + elev;

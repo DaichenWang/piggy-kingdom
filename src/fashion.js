@@ -1,5 +1,6 @@
+import {craft,group} from './craft.js?v=77';
 import * as THREE from '../vendor/three.module.min.js';
-import { instantiateBlenderAsset } from './modelLoader.js?v=76';
+import { instantiateBlenderAsset } from './modelLoader.js?v=77';
 
 /**
  * Eggy Party (蛋仔派对) × Studio Ghibli 3D Fashion & Wardrobe System for《猪猪国》!
@@ -29,6 +30,10 @@ export const FASHION_CATALOG = {
       rarity: 'classic',
       desc: '最经典的星空披风与墨蓝羽织原初造型',
       loadout: { head: 'default', face: 'default', outfit: 'default', back: 'default', skin: 'default' },
+    },
+    {
+      id:'set_tennis',name:'南半球的夏天',icon:'🎾',rarity:'legend',desc:'海蓝遮阳帽、白色球衣与薄荷绿滚边',
+      loadout:{head:'sunvisor',face:'none',outfit:'tennis',back:'none',skin:'default'},
     },
     {
       id: 'set_techwear',
@@ -90,6 +95,7 @@ export const FASHION_CATALOG = {
 
   head: [
     { id: 'default', name: '原初头饰', icon: '👑', rarity: 'classic', desc: '猪猪国王保留金冠，将军保持清爽' },
+    {id:'sunvisor',name:'海蓝遮阳帽',icon:'🧢',rarity:'classic',desc:'薄荷色双条纹帽檐'},
     { id: 'Hat_TechHood', name: '机能战术护目帽', icon: '⚡', rarity: 'supreme', desc: '暗夜战术鸭舌帽 + 发光霓虹青护目镜' },
     { id: 'Hat_BambooDouli', name: '侠客竹编斗笠', icon: '🎋', rarity: 'supreme', desc: '古风宽檐竹斗笠配朱红丝带与金顶' },
     { id: 'Hat_JadeHairpin', name: '温润束发白玉冠', icon: '🏮', rarity: 'legend', desc: '古风金镶白玉束发冠 + 玉簪红穗' },
@@ -114,6 +120,7 @@ export const FASHION_CATALOG = {
 
   outfit: [
     { id: 'default', name: '原初手绘织纹', icon: '🌌', rarity: 'classic', swatch: '#4f6d8a', hex: null, trimHex: null, desc: '恢复手绘星空蓝披风 / 深藏青羽织' },
+    {id:'tennis',name:'夏日球衣',icon:'🎾',rarity:'classic',swatch:'#f5f8f1',hex:0xf5f8f1,trimHex:0x238ab0,desc:'白色球衣与薄荷绿滚边'},
     { id: 'tech_obsidian', name: '暗夜机能黑灰', icon: '⚡', rarity: 'supreme', swatch: '#232833', hex: 0x232833, trimHex: 0x151820, desc: '冷峻哑光黑曜石机能战术面料' },
     { id: 'guofeng_jade', name: '竹影青衫', icon: '🎋', rarity: 'supreme', swatch: '#47786e', hex: 0x47786e, trimHex: 0x294a44, desc: '清雅温润的古风竹林墨青长衫' },
     { id: 'guofeng_crimson', name: '锦衣玄红', icon: '🏮', rarity: 'legend', swatch: '#8f2d36', hex: 0x8f2d36, trimHex: 0x42151a, desc: '大气端庄的古风朱砂玄红锦缎' },
@@ -219,6 +226,7 @@ export class FashionManager {
   }
 
   save() {
+    if(this.preview)return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
     } catch {
@@ -234,6 +242,7 @@ export class FashionManager {
     while (socket.children.length > 0) {
       const ch = socket.children[0];
       this.styleManager.unregisterSubtree(ch);
+      if(ch.userData.tailored){ch.geometry.dispose();ch.material.dispose();}
       socket.remove(ch);
     }
   }
@@ -248,7 +257,15 @@ export class FashionManager {
     if (slot === 'head') {
       this._clearSocket(sockets.head);
       if (defaultParts.crown) defaultParts.crown.visible = itemId === 'default';
-      if (itemId !== 'default' && itemId !== 'none') {
+      if(itemId==='sunvisor'){
+        const hat=craft(sockets.head);
+        hat.oval(0x126c9e,0,-.163,0,.484,.112,.417);
+        hat.oval(0x59dece,0,-.175,.015,.49,.037,.421);
+        hat.oval(0x126c9e,0,-.172,.392,.41,.031,.25);
+        hat.oval(0xf7f4da,0,-.183,.401,.414,.024,.25);
+        hat.oval(0xf7f4da,0,-.111,.383,.041);
+        hat.finish().userData.tailored=true;
+      } else if (itemId !== 'default' && itemId !== 'none') {
         const mesh = instantiateBlenderAsset('fashion', itemId, this.styleManager, {
           keepOutline: true,
           outlineColor: 0x5c4a45,
@@ -279,6 +296,19 @@ export class FashionManager {
     } else if (slot === 'outfit') {
       const item = FASHION_CATALOG.outfit.find((x) => x.id === itemId) || FASHION_CATALOG.outfit[0];
       const strip = item.hex !== null;
+      const onCourt=item.id==='tennis';
+      const cape=model.root.getObjectByName('Queen_CapePivot');
+      if(cape)cape.visible=!onCourt;
+      if(!model.polo&&onCourt){
+        model.polo=group(model.rig.bodyPivot);
+        const shirt=craft(model.polo);
+        shirt.skirt(0xf5f8f1,.57,.337,.41,.432);
+        shirt.skirt(0x217ca6,.394,.403,.414,.043);
+        shirt.skirt(0x58dbce,.426,.407,.41,.019);
+        for(const s of [-1,1])shirt.box(0x217ca6,s*.085,.733,.347,.17,.06,.03,s*.56);
+        shirt.finish();
+      }
+      if(model.polo)model.polo.visible=onCourt;
       for (const m of defaultParts.outfitMeshes) {
         this.styleManager.tintMesh(m, item.hex, strip);
       }

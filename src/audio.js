@@ -1,3 +1,4 @@
+import { Soundscape } from './soundscape.js?v=77';
 /**
  * Cozy ASMR & Sleep-Aid Procedural Soundscape Engine for 猪猪国.
  * Combines:
@@ -233,6 +234,7 @@ export class CozyAudio {
     this.weatherRainGain.connect(this.master);
     rainSrc.start();
 
+    this.field = new Soundscape(this);
     this.started = true;
     this._scheduleLullaby();
     this._scheduleASMRMicroSounds();
@@ -243,10 +245,6 @@ export class CozyAudio {
    */
   setRainWeather(intensity = 0) {
     this.rainIntensity = Math.max(0, Math.min(1, intensity));
-    if (!this.ctx || !this.started || !this.weatherRainGain) return;
-    const now = this.ctx.currentTime;
-    // Silky, soothing level (never harsh or loud!)
-    this.weatherRainGain.gain.setTargetAtTime(this.rainIntensity * 0.30, now, 0.45);
   }
 
   applyPreset(presetId) {
@@ -374,7 +372,7 @@ export class CozyAudio {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(base, t0);
     osc.frequency.exponentialRampToValueAtTime(base * 1.48, t0 + 0.065);
-    const vol = Math.max(this.levels.water, rainBoost * 0.85);
+    const vol = this.levels.water;
     env.gain.setValueAtTime(0.0001, t0);
     env.gain.linearRampToValueAtTime(0.013 * vol, t0 + 0.01);
     env.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.075);
@@ -384,157 +382,8 @@ export class CozyAudio {
     osc.stop(t0 + 0.08);
   }
 
-  /**
-   * Rich, unmistakably distinct yet soothing ASMR Surface-Specific Footstep Synthesizer:
-   *  - 'grass': Velvety clover/grass brush swish + soft damp turf thump
-   *  - 'dirt' : Tactile sandy-pebble footpath tap + dry micro-gravel grit
-   *  - 'wood' : Warm resonant hollow oak plank knock ("tok-tok" on bridges & inside Piggy Home!)
-   *  - 'snow' : Crisp powdery marshmallow snow crunch-squeak on Frostcrown Snow Mountain!
-   */
-  playFootstep(surface = 'grass') {
-    if (!this.ctx || !this.started || !this.sfxBus || this.muted || !this.sfxEnabled || this.levels.sfx <= 0.01) return;
-    const t0 = this.ctx.currentTime;
-    const rand = 0.90 + Math.random() * 0.20;
-    const fBuf = this.foleyNoiseBuf || this.noiseBuf;
-    if (!fBuf) return;
-
-    if (surface === 'wood') {
-      // 1. Hollow resonant wooden plank knock ("tok"!) — dual resonant wood-block tones
-      for (const [freq, endF, gainVal, dur] of [
-        [240 * rand, 125 * rand, 0.26, 0.075],
-        [520 * rand, 340 * rand, 0.14, 0.042],
-      ]) {
-        const osc = this.ctx.createOscillator();
-        const lpf = this.ctx.createBiquadFilter();
-        const env = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, t0);
-        osc.frequency.exponentialRampToValueAtTime(endF, t0 + dur);
-        lpf.type = 'lowpass';
-        lpf.frequency.value = 1200;
-        env.gain.setValueAtTime(0.0001, t0);
-        env.gain.linearRampToValueAtTime(gainVal, t0 + 0.004);
-        env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        osc.connect(lpf);
-        lpf.connect(env);
-        env.connect(this.sfxBus);
-        osc.start(t0);
-        osc.stop(t0 + dur + 0.01);
-      }
-      // Subtle crisp sole tap transient
-      const tap = this.ctx.createBufferSource();
-      tap.buffer = fBuf;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 1450 * rand;
-      bp.Q.value = 1.6;
-      const tEnv = this.ctx.createGain();
-      tEnv.gain.setValueAtTime(0.0001, t0);
-      tEnv.gain.linearRampToValueAtTime(0.11, t0 + 0.003);
-      tEnv.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.028);
-      tap.connect(bp);
-      bp.connect(tEnv);
-      tEnv.connect(this.sfxBus);
-      tap.start(t0, Math.random() * 2.2, 0.035);
-      return;
-    }
-
-    if (surface === 'snow') {
-      // Classic ultra-satisfying ASMR snowy crunch-squeak (2 crisp granular bursts!)
-      for (const [delay, freq, q, dur, peak] of [
-        [0.0, 1950 * rand, 1.4, 0.085, 0.24],
-        [0.022, 3450 * rand, 2.2, 0.075, 0.19],
-      ]) {
-        const src = this.ctx.createBufferSource();
-        src.buffer = fBuf;
-        const bp = this.ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(freq, t0 + delay);
-        bp.frequency.exponentialRampToValueAtTime(freq * 0.72, t0 + delay + dur);
-        bp.Q.value = q;
-        const env = this.ctx.createGain();
-        env.gain.setValueAtTime(0.0001, t0 + delay);
-        env.gain.linearRampToValueAtTime(peak, t0 + delay + 0.012);
-        env.gain.exponentialRampToValueAtTime(0.0001, t0 + delay + dur);
-        src.connect(bp);
-        bp.connect(env);
-        env.connect(this.sfxBus);
-        src.start(t0 + delay, Math.random() * 2.2, dur + 0.02);
-      }
-      return;
-    }
-
-    if (surface === 'dirt') {
-      // Tactile dry-earth footpath pat + crisp tiny pebble crunch!
-      const thud = this.ctx.createOscillator();
-      const thudEnv = this.ctx.createGain();
-      thud.type = 'sine';
-      thud.frequency.setValueAtTime(155 * rand, t0);
-      thud.frequency.exponentialRampToValueAtTime(68 * rand, t0 + 0.048);
-      thudEnv.gain.setValueAtTime(0.0001, t0);
-      thudEnv.gain.linearRampToValueAtTime(0.16, t0 + 0.005);
-      thudEnv.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.052);
-      thud.connect(thudEnv);
-      thudEnv.connect(this.sfxBus);
-      thud.start(t0);
-      thud.stop(t0 + 0.058);
-
-      for (const [delay, freq, peak, dur] of [
-        [0.0, 920 * rand, 0.22, 0.055],
-        [0.016, 2500 * rand, 0.12, 0.042],
-      ]) {
-        const src = this.ctx.createBufferSource();
-        src.buffer = fBuf;
-        const bp = this.ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = freq;
-        bp.Q.value = 1.2;
-        const env = this.ctx.createGain();
-        env.gain.setValueAtTime(0.0001, t0 + delay);
-        env.gain.linearRampToValueAtTime(peak, t0 + delay + 0.008);
-        env.gain.exponentialRampToValueAtTime(0.0001, t0 + delay + dur);
-        src.connect(bp);
-        bp.connect(env);
-        env.connect(this.sfxBus);
-        src.start(t0 + delay, Math.random() * 2.2, dur + 0.02);
-      }
-      return;
-    }
-
-    // Default: 'grass' — lush velvety clover rustle swish + ultra-soft damp turf step!
-    const turf = this.ctx.createOscillator();
-    const turfEnv = this.ctx.createGain();
-    turf.type = 'sine';
-    turf.frequency.setValueAtTime(112 * rand, t0);
-    turf.frequency.exponentialRampToValueAtTime(58 * rand, t0 + 0.055);
-    turfEnv.gain.setValueAtTime(0.0001, t0);
-    turfEnv.gain.linearRampToValueAtTime(0.10, t0 + 0.008);
-    turfEnv.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.06);
-    turf.connect(turfEnv);
-    turfEnv.connect(this.sfxBus);
-    turf.start(t0);
-    turf.stop(t0 + 0.065);
-
-    for (const [delay, freq, peak, dur] of [
-      [0.0, 1750 * rand, 0.21, 0.092],
-      [0.026, 3200 * rand, 0.11, 0.070],
-    ]) {
-      const src = this.ctx.createBufferSource();
-      src.buffer = fBuf;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(freq, t0 + delay);
-      bp.frequency.exponentialRampToValueAtTime(freq * 1.18, t0 + delay + dur);
-      bp.Q.value = 1.05;
-      const env = this.ctx.createGain();
-      env.gain.setValueAtTime(0.0001, t0 + delay);
-      env.gain.linearRampToValueAtTime(peak, t0 + delay + 0.018);
-      env.gain.exponentialRampToValueAtTime(0.0001, t0 + delay + dur);
-      src.connect(bp);
-      bp.connect(env);
-      env.connect(this.sfxBus);
-      src.start(t0 + delay, Math.random() * 2.2, dur + 0.02);
-    }
+  playFootstep(surface='grass') {
+    this.field?.step(surface);
   }
 
   playUmbrellaToggle(opening = true) {

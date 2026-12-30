@@ -1,0 +1,77 @@
+/* Field journal · shared HUD */
+#hud .hud-top-left,#hud #biome-card{display:none}
+.hud-top-right{top:max(15px,env(safe-area-inset-top));right:max(15px,env(safe-area-inset-right));pointer-events:none}
+.hud-top-right .top-dock{background:#153d44ef;box-shadow:0 5px 20px #152c3733;padding:4px 8px 4px 4px;gap:0;pointer-events:auto;border:1px solid #ffebbd96}
+#map-launch,#btn-toolbox{display:flex;align-items:center;gap:8px;font:600 14px/1.2 system-ui;color:#fff3cd;border:0;background:transparent;cursor:pointer;padding:0 12px;height:48px}
+#map-launch{padding-left:0}
+#map-launch span{border-right:1px solid #fff5cf52;padding:4px 14px 4px 0}
+#map-launch canvas{display:block;width:48px!important;height:48px!important;border-radius:50%}
+#btn-toolbox:hover,#btn-toolbox.active,#map-launch:hover{color:#ffc775}
+#toolbox-drawer{position:absolute;right:0;top:66px;background:#16383bf7;border:1px solid #fbe2af88;width:min(330px,calc(100vw - 32px));max-height:calc(100dvh - 112px);overflow:auto;padding:14px}
+.menu-tabs{display:flex;gap:4px;padding-bottom:10px;border-bottom:1px solid #fff2cc26}
+.menu-tabs button,.menu-item{border:0;color:#eef0dc;background:transparent;cursor:pointer;font:500 14px/1.4 system-ui;border-radius:10px}
+.menu-tabs button{flex:1;padding:8px 2px;white-space:nowrap}
+.menu-tabs [aria-pressed=true]{color:#16383b;background:#ffdf9a;font-weight:bold}
+.menu-item{display:flex;align-items:center;width:100%;min-height:44px;padding:9px 12px;gap:12px;text-align:left}
+.menu-item .btn-lbl{display:inline!important}
+.menu-item .tb-key,.menu-item kbd{margin-left:auto;position:static;display:inline-block;opacity:.8;color:#f6deb2;background:#ffffff0a;font:12px system-ui;border:1px solid #ffebbe52;border-radius:6px;padding:2px 7px}
+.menu-item:hover,.menu-item:focus-visible,.menu-tabs button:hover:not([aria-pressed=true]){background:#ffffff1c}
+.menu-rows{padding-top:6px}
+#hud .hud-top-right .side-panel{top:66px;background:#16383bf7;max-height:calc(100dvh - 115px);overflow:auto}
+#hud .hud-top-right .side-panel:not(.visible){visibility:hidden}
+#atlas-location{font-size:13px;color:#f1e4c5;line-height:1.7}
+#hud .wonder-pill{display:none}
+#hud .wonder-pill.earned{display:flex;animation:seal .5s ease-out}
+@keyframes seal{from{opacity:0;transform:translateY(-24px) scale(.83)}}
+#hud .hud-top-center{pointer-events:none}
+#hud #wonder-toast{max-width:min(395px,82vw)}
+#hud .hud-top-center:has(.earned){top:82px}
+#hud .hud-bottom-center{pointer-events:none}
+#hud .hud-bottom-center #interact-prompt.visible,#hud .help-drawer.visible{pointer-events:auto}
+#welcome-overlay{z-index:100001;overflow:auto;background:radial-gradient(ellipse at 50% 26%,#294c64d9,#0c2539ef 80%),linear-gradient(#224259,#091a2c);color:#fff0c9}
+.title-scene{width:min(94vw,620px);text-align:center;animation:pageIn .85s ease-out;margin:auto}
+.title-scene svg{width:100%;height:min(35vh,286px);overflow:visible}
+.title-scene h1{font:700 clamp(46px,9vh,86px)/1.22 'Songti SC','Noto Serif SC',serif;letter-spacing:.19em;padding-left:.19em;margin:12px 0 8px;color:#fff2cc;text-shadow:0 6px 0 #06213755}
+.title-scene .edition{font:600 11px system-ui;letter-spacing:.28em;color:#ffcf88;margin-top:12px}
+.title-scene p{font:15px/1.85 'Songti SC',serif;letter-spacing:.075em;margin:12px 0 25px}
+.title-scene #start-btn{font:600 16px system-ui;color:#1a3842;background:#ffdc97;border:1px solid #fff4c5;border-radius:30px;padding:14px 38px;letter-spacing:.12em;box-shadow:0 5px 0 #ad7148,0 10px 28px #061a3066;cursor:pointer;transition:transform .25s}
+.title-scene #start-btn:hover{transform:translateY(-3px)}
+.load-track{width:175px;height:3px;border-radius:3px;background:#fff2cc35;margin:0 auto 20px;overflow:hidden}
+.load-track i{display:block;background:#ffe5ac;height:100%;transform-origin:left;transform:scaleX(var(--loaded,.05));transition:transform .45s}
+.title-scene:not(:has(.is-loading)) .load-track{opacity:0}
+.tiny-world{animation:drift 6s ease-in-out infinite}
+.fireflies{animation:stars 2.6s ease-in-out infinite alternate}
+.post-plane{offset-path:path('M174 101C-68 219 442 160 439 68Q437 45 362 60');animation:route 7s linear infinite;offset-rotate:auto}
+@keyframes route{0%{offset-distance:0;opacity:0}8%,88%{opacity:1}100%{offset-distance:100%;opacity:0}}
+@keyframes stars{from{opacity:.42}to{opacity:1}}
+@keyframes drift{50%{transform:translateY(-7px)}}
+@keyframes pageIn{from{opacity:0;transform:translateY(12px)}}
+@media(max-width:640px){#hud .hud-top-center{top:82px}#map-launch,#btn-toolbox{height:40px}#map-launch canvas{width:40px!important;height:40px!important}#map-launch span{display:none}.title-scene p{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.title-scene,.post-plane,.tiny-world,.fireflies{animation:none}.post-plane{offset-distance:60%}}
+#planet-picker{position:fixed;inset:0;z-index:20000;pointer-events:none;text-align:center;color:#fff2d2}
+#planet-picker button,#rally button{background:#fff5dd;color:#3e5054;border:1px solid #cbaf79;padding:.7em 1.15em;border-radius:2em;font:600 14px system-ui;cursor:pointer;pointer-events:auto;box-shadow:0 3px 12px #221a2933}
+#planet-picker .pull,#planet-picker footer{position:absolute;left:50%;transform:translateX(-50%);bottom:12%;white-space:nowrap}
+#planet-picker:not(.spread)>div,#planet-picker.spread .pull,body.choosing #hud,body.choosing #pacific{display:none!important}
+#planet-picker.spread{pointer-events:auto}
+#planet-picker small{display:block;margin-top:12vh;letter-spacing:.2em}
+#planet-picker div>button{position:absolute;top:calc(52% + min(21vh,16vw));transform:translateX(-50%)}
+#planet-picker div>button:first-of-type{left:25%}
+#planet-picker div>button:nth-of-type(2){left:75%}
+#planet-picker button[aria-pressed=true],#planet-picker button:hover,#rally button:hover{background:#ffce87;outline:3px solid #ffe9b65e}
+#planet-picker footer button{margin:4px}
+#islandNav:not(.expanded)>button:nth-child(n+3){display:none}
+#islandNav.expanded{max-width:min(350px,90vw);margin-left:auto}
+@media(max-height:540px){#planet-picker footer{bottom:1%}}
+body.playing>:not(#game-canvas):not(#rally){display:none!important}
+#rally{position:fixed;inset:0;pointer-events:none;z-index:20003;color:#fff4d6;text-align:center}
+#rally header,#rally footer{position:absolute;left:50%;transform:translateX(-50%);background:#123349df;display:flex;gap:.75em;padding:8px 13px;border-radius:24px;align-items:center;white-space:nowrap;font:14px system-ui}
+#rally header{top:5%}
+#rally footer{bottom:4%}
+#rally .ready{background:#d8fc64;transform:scale(1.07)}
+@media(max-width:560px){#rally footer{flex-direction:column}#rally header{font-size:12px;gap:5px}}
+#season-cam:not(.open),#world-map-modal:not(.visible){visibility:hidden}
+#season-cam:not(.open) *,body.season-cam-open #hud *,body.season-cam-open #islandNav *{pointer-events:none!important}
+#hud .menu-item.active{color:#ffd28c;background:#fff3c711}
+#hud .menu-item.active .btn-lbl::after{content:' ·';color:#fcce7a}
+#hud .menu-item .btn-ico{width:1.5em;text-align:center}
+#hud #toolbox-drawer section[hidden]{display:none}

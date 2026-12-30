@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 const {sin,cos}=Math;
 const smooth=THREE.MathUtils.smoothstep;
-export const YASUR_Z = -9.0;
+export const YASUR_Z = -27.0;
 
 export function eruption(scene){
   const root=new THREE.Group();

@@ -16,10 +16,11 @@
   <link rel="preconnect" href="https://gstatic.loli.net" crossorigin />
   <link
     href="https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Noto+Serif+SC:wght@400;500;600;700&family=ZCOOL+XiaoWei&display=swap"
-    rel="stylesheet"
+    rel="stylesheet" media="print" onload="this.media='all'"
   />
-  <link rel="stylesheet" href="./style.css?v=76" />
-  <link rel="stylesheet" href="./pacific.css?v=76">
+  <link rel="stylesheet" href="./style.css?v=77" />
+  <link rel="stylesheet" href="./pacific.css?v=77">
+  <link rel="stylesheet" href="./journal.css?v=77" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -28,13 +29,6 @@
   <!-- Live HUD -->
   <div id="hud">
     <div class="hud-top-left">
-      <div class="brand-row">
-        <div class="planet-emblem">🐷</div>
-        <div class="brand-title-zh">猪猪国</div>
-      </div>
-      <div class="minimap-wrap" title="猪猪国高精度等高线小地图（上北下南左西右东）">
-        <canvas id="minimap-canvas" width="308" height="308"></canvas>
-      </div>
       <div id="debug-coords" class="debug-coords" title="实时星球横纵调试坐标（经度 X / 纬度 Y / 海拔 H）">
         <span class="coord-k">X</span><span id="coord-x">+0.0</span>
         <span class="coord-sep">·</span>
@@ -58,8 +52,8 @@
     <div class="hud-top-center">
       <div class="wonder-pill">
         <span class="wonder-star">✦</span>
-        <span id="wonder-count">0 / 7</span>
-        <span>猪猪国小小奇迹</span>
+        <span id="wonder-count">0 / 9</span>
+        <span>小小奇迹</span>
       </div>
       <div id="wonder-toast">
         <div id="toast-title"></div>
@@ -69,86 +63,43 @@
 
     <div class="hud-top-right">
       <div class="top-dock">
-        <button id="btn-char" class="dock-pill" title="切换角色：按 1 猪猪国王 / 按 2 猪猪将军">
-          <span class="btn-ico">👑</span>
-          <span class="btn-lbl">国王</span>
-          <kbd>1/2</kbd>
-        </button>
-        <button id="btn-fashion" class="dock-pill dock-pill-fashion" title="蛋仔风时装衣橱 · 3D 实时换装 (F)">
-          <span class="btn-ico">👗</span>
-          <span class="btn-lbl">时装</span>
-          <kbd>F</kbd>
-        </button>
-        <button id="btn-season-cam" class="dock-pill" title="SEASON 季节胶片相机 · 调焦 / 胶片滤镜 / 拍摄明信片 (C)">
+      <button id="map-launch" aria-label="地图" title="地图与旅行路线"><canvas id="minimap-canvas" width="308" height="308"></canvas><span>地图</span></button>
+      <button id="btn-toolbox" class="dock-pill" aria-label="菜单" aria-expanded="false" aria-controls="toolbox-drawer"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 4H16M2 9H16M2 14H13"/></svg>菜单</button>
+      </div>
+      <nav id="toolbox-drawer" class="toolbox-drawer" aria-label="游戏菜单" aria-hidden="true" inert>
+      <div class="menu-tabs"><button data-page="旅途" aria-pressed="true">旅途</button><button data-page="角色" aria-pressed="false">角色</button><button data-page="百宝箱" aria-pressed="false">百宝箱</button><button data-page="设置" aria-pressed="false">设置</button></div><section data-tab="旅途"><div class="menu-rows"><button id="btn-guide" class="menu-item" title="景点与奇迹">
+          <span class="btn-ico">📖</span>
+          <span class="btn-lbl">景点与奇迹</span>
+        </button><button id="btn-overview" class="menu-item" style="--i:6" title="星球全景视角 (M)">
+            <span class="btn-ico">🌍</span><span class="btn-lbl">星球全景</span><span class="tb-key">M</span>
+          </button><button id="btn-train" class="menu-item" style="--i:7" title="乘坐 / 下车：釜山天空胶囊小火车 (B)">
+            <span class="btn-ico">🚂</span><span class="btn-lbl">天空火车</span><span class="tb-key">B</span>
+          </button><button id="btn-season-cam" class="menu-item" title="SEASON 季节胶片相机 · 调焦 / 胶片滤镜 / 拍摄明信片 (C)">
           <span class="btn-ico">📷</span>
           <span class="btn-lbl">相机</span>
           <kbd>C</kbd>
-        </button>
-        <button id="btn-guide" class="dock-pill" title="猪猪国奇迹导览">
-          <span class="btn-ico">📖</span>
-          <span class="btn-lbl">导览</span>
-        </button>
-        <button id="btn-toolbox" class="dock-pill dock-pill-more" title="展开 / 收起功能百宝箱">
-          <span class="btn-ico">✨</span>
-          <span class="btn-lbl">百宝箱</span>
-          <span class="dock-chevron">▾</span>
-        </button>
-      </div>
-
-      <!-- Spring-Cascade Animated Toolbox Drawer (replaces cluttered 12-icon row!) -->
-      <div id="toolbox-drawer" class="toolbox-drawer" aria-hidden="true">
-        <div class="tb-header">✨ 星球百宝箱 · 快捷功能</div>
-        <div class="tb-grid">
-          <button id="btn-mode" class="tb-tile" style="--i:0" title="切换行动模式：自由操控 / 放置漫游 (P)">
+        </button><button id="btn-mode" class="menu-item" style="--i:0" title="切换行动模式：自由操控 / 放置漫游 (P)">
             <span class="btn-ico">🎮</span><span class="btn-lbl">自由操控</span><span class="tb-key">P</span>
-          </button>
-          <button id="btn-style" class="tb-tile" style="--i:1" title="风物绘本 · 按 V 切换至原版绘本">
-            <span class="btn-ico">🎨</span><span class="btn-lbl">风物绘本</span><span class="tb-key">V</span>
-          </button>
-          <button id="btn-time" class="tb-tile" style="--i:2" title="切换昼夜时段 (T)">
-            <span class="btn-ico">☀️</span><span class="btn-lbl">昼夜时段</span><span class="tb-key">T</span>
-          </button>
-          <button id="btn-weather" class="tb-tile" style="--i:3" title="切换天气：晴天 / 细雨 ASMR (U)">
-            <span class="btn-ico">🌤️</span><span class="btn-lbl">晴朗微风</span><span class="tb-key">U</span>
-          </button>
-          <button id="btn-umbrella" class="tb-tile" style="--i:4" title="雨雪自动打伞 / 手动开关伞（古风油纸伞自动取出）(G)">
-            <span class="btn-ico">☂️</span><span class="btn-lbl">自动打伞</span><span class="tb-key">G</span>
-          </button>
-          <button id="btn-sfx" class="tb-tile active" style="--i:5" title="开启 / 关闭 4 材质脚步与互动音效">
-            <span class="btn-ico">👣</span><span class="btn-lbl">脚步音效</span><span class="tb-key">♪</span>
-          </button>
-          <button id="btn-overview" class="tb-tile" style="--i:6" title="星球全景视角 (M)">
-            <span class="btn-ico">🌍</span><span class="btn-lbl">星球全景</span><span class="tb-key">M</span>
-          </button>
-          <button id="btn-train" class="tb-tile" style="--i:7" title="乘坐 / 下车：釜山天空胶囊小火车 (B)">
-            <span class="btn-ico">🚂</span><span class="btn-lbl">天空火车</span><span class="tb-key">B</span>
-          </button>
-          <button id="btn-cat" class="tb-tile" style="--i:8" title="召唤「天上掉猫猫」好运流星 (K)">
-            <span class="btn-ico">🐱</span><span class="btn-lbl">天上掉猫</span><span class="tb-key">K</span>
-          </button>
-          <button id="btn-audio" class="tb-tile" style="--i:9" title="ASMR 助眠轻音乐与脚步音效混音台">
-            <span class="btn-ico">🎧</span><span class="btn-lbl">音效电台</span><span class="tb-key">♫</span>
-          </button>
-          <button id="btn-zen" class="tb-tile" style="--i:10" title="沉浸挂机观赏模式 (Z)">
+          </button><button id="btn-zen" class="menu-item" style="--i:10" title="沉浸挂机观赏模式 (Z)">
             <span class="btn-ico">🍵</span><span class="btn-lbl">沉浸挂机</span><span class="tb-key">Z</span>
-          </button>
-          <button id="btn-view" class="tb-tile" style="--i:11" title="切换第一人称 / 第三人称视角 (Q)">
-            <span class="btn-ico">👁️</span><span class="btn-lbl">第三人称</span><span class="tb-key">Q</span>
-          </button>
-          <button id="btn-copter" class="tb-tile" style="--i:12" title="戴上竹蜻蜓飞上天空（挂机时小猪也会自动飞着玩！）(3)">
-            <span class="btn-ico">🚁</span><span class="btn-lbl">竹蜻蜓</span><span class="tb-key">3</span>
-          </button>
-          <button id="btn-jetpack" class="tb-tile" style="--i:13" title="背上绘本喷气背包冲向云端（按住 Space 爬升）(4)">
-            <span class="btn-ico">🚀</span><span class="btn-lbl">喷气背包</span><span class="tb-key">4</span>
-          </button>
-          <button id="btn-cloud" class="tb-tile" style="--i:14" title="踩上奶油筋斗云云海冲浪（挂机时也会自己召唤哦！）(5)">
-            <span class="btn-ico">☁️</span><span class="btn-lbl">筋斗云</span><span class="tb-key">5</span>
-          </button>
-          <button id="btn-broom" class="tb-tile" style="--i:15" title="骑上魔女飞天扫帚星夜漫游（致敬魔女宅急便）(6)">
-            <span class="btn-ico">🧹</span><span class="btn-lbl">魔女扫帚</span><span class="tb-key">6</span>
-          </button>
-        </div>
-        <div class="tb-route-box">
+          </button></div><div class="tb-route-box">
+          <div class="tb-route-title">🗺️ 放置漫游计划路线（自动打卡互动）</div>
+          <div id="tb-route-pills" class="tb-route-pills">
+            <button type="button" class="tb-route-pill active" data-route="0">🌸 田园线</button>
+            <button type="button" class="tb-route-pill" data-route="1">🚂 电车线</button>
+            <button type="button" class="tb-route-pill" data-route="2">🏔️ 雪峰线</button>
+          </div>
+</div></section><section data-tab="角色" hidden><div class="menu-rows"><button id="btn-char" class="menu-item" title="切换角色：按 1 猪猪国王 / 按 2 猪猪将军">
+          <span class="btn-ico">👑</span>
+          <span class="btn-lbl">国王</span>
+          <kbd>1/2</kbd>
+        </button><button id="btn-fashion" class="menu-item" title="蛋仔风时装衣橱 · 3D 实时换装 (F)">
+          <span class="btn-ico">👗</span>
+          <span class="btn-lbl">时装</span>
+          <kbd>F</kbd>
+        </button><button id="btn-umbrella" class="menu-item" style="--i:4" title="雨雪自动打伞 / 手动开关伞（古风油纸伞自动取出）(G)">
+            <span class="btn-ico">☂️</span><span class="btn-lbl">自动打伞</span><span class="tb-key">G</span>
+          </button></div><div class="tb-route-box">
           <div class="tb-route-title">☂️ 可爱雨伞图案（雨雪 / 旋风自动撑开）</div>
           <div id="tb-umb-pills" class="tb-umb-pills">
             <button type="button" class="tb-route-pill active" data-umb="auto">🎀 专属</button>
@@ -158,20 +109,31 @@
             <button type="button" class="tb-route-pill" data-umb="guofeng">🏮 油纸</button>
           </div>
         </div>
-        <div class="tb-route-box">
-          <div class="tb-route-title">🗺️ 放置漫游计划路线（自动打卡互动）</div>
-          <div id="tb-route-pills" class="tb-route-pills">
-            <button type="button" class="tb-route-pill active" data-route="0">🌸 田园线</button>
-            <button type="button" class="tb-route-pill" data-route="1">🚂 电车线</button>
-            <button type="button" class="tb-route-pill" data-route="2">🏔️ 雪峰线</button>
-          </div>
-          <button id="btn-whirlwind" type="button" class="tb-wonder-btn" title="召唤治愈系「暴风雨小龙卷风」撑伞飘浮奇遇 (L)">
-            🌪️ 召唤「龙卷风撑伞飘浮」奇遇 <kbd>L</kbd>
-          </button>
-        </div>
-      </div>
-
-      <!-- ASMR Sleep & Idle Audio Mixer Panel -->
+</section><section data-tab="百宝箱" hidden><div class="menu-rows"><button id="btn-copter" class="menu-item" style="--i:12" title="戴上竹蜻蜓飞上天空（挂机时小猪也会自动飞着玩！）(3)">
+            <span class="btn-ico">🚁</span><span class="btn-lbl">竹蜻蜓</span><span class="tb-key">3</span>
+          </button><button id="btn-jetpack" class="menu-item" style="--i:13" title="背上绘本喷气背包冲向云端（按住 Space 爬升）(4)">
+            <span class="btn-ico">🚀</span><span class="btn-lbl">喷气背包</span><span class="tb-key">4</span>
+          </button><button id="btn-cloud" class="menu-item" style="--i:14" title="踩上奶油筋斗云云海冲浪（挂机时也会自己召唤哦！）(5)">
+            <span class="btn-ico">☁️</span><span class="btn-lbl">筋斗云</span><span class="tb-key">5</span>
+          </button><button id="btn-broom" class="menu-item" style="--i:15" title="骑上魔女飞天扫帚星夜漫游（致敬魔女宅急便）(6)">
+            <span class="btn-ico">🧹</span><span class="btn-lbl">魔女扫帚</span><span class="tb-key">6</span>
+          </button><button id="btn-cat" class="menu-item" style="--i:8" title="召唤「天上掉猫猫」好运流星 (K)">
+            <span class="btn-ico">🐱</span><span class="btn-lbl">天上掉猫</span><span class="tb-key">K</span>
+          </button><button id="btn-whirlwind" type="button" class="menu-item" title="召唤治愈系「暴风雨小龙卷风」撑伞飘浮奇遇 (L)"><span class="btn-ico">🌪</span><span class="btn-lbl">旋风滑翔</span><kbd>L</kbd></button></div></section><section data-tab="设置" hidden><div class="menu-rows"><button id="btn-time" class="menu-item" style="--i:2" title="切换昼夜时段 (T)">
+            <span class="btn-ico">☀️</span><span class="btn-lbl">昼夜时段</span><span class="tb-key">T</span>
+          </button><button id="btn-weather" class="menu-item" style="--i:3" title="切换天气：晴天 / 细雨 ASMR (U)">
+            <span class="btn-ico">🌤️</span><span class="btn-lbl">晴朗微风</span><span class="tb-key">U</span>
+          </button><button id="btn-view" class="menu-item" style="--i:11" title="切换第一人称 / 第三人称视角 (Q)">
+            <span class="btn-ico">👁️</span><span class="btn-lbl">第三人称</span><span class="tb-key">Q</span>
+          </button><button id="btn-audio" class="menu-item" style="--i:9" title="ASMR 助眠轻音乐与脚步音效混音台">
+            <span class="btn-ico">🎧</span><span class="btn-lbl">音效电台</span><span class="tb-key">♫</span>
+          </button><button id="btn-sfx" class="menu-item" style="--i:5" title="开启 / 关闭 8 材质脚步与互动音效">
+            <span class="btn-ico">👣</span><span class="btn-lbl">脚步音效</span><span class="tb-key">♪</span>
+          </button><button id="btn-help" class="menu-item" type="button" title="展开 / 收起全部操作与 Apex 键位帮助 (H)">
+        <span class="btn-ico">⌨️</span>
+        <span class="btn-lbl">操作帮助</span>
+        <kbd>H</kbd>
+      </button></div></section></nav>      <!-- ASMR Sleep & Idle Audio Mixer Panel -->
       <div id="audio-panel" class="side-panel">
         <div class="guide-header">🎧 ASMR 助眠电台 · 脚步音效</div>
         <div id="audio-preset-list" class="preset-grid"></div>
@@ -185,7 +147,7 @@
             <input id="vol-water" type="range" min="0" max="100" value="55" />
           </label>
           <label class="mixer-row">
-            <span>🍃 山谷微风白噪</span>
+            <span>🍃 微风与草浪</span>
             <input id="vol-wind" type="range" min="0" max="100" value="28" />
           </label>
           <label class="mixer-row">
@@ -193,12 +155,19 @@
             <input id="vol-sfx" type="range" min="0" max="100" value="85" />
           </label>
         </div>
+        <label class="mixer-row"><span>脚步密度</span>
+          <input id="vol-stride" type="range" min="50" max="125" value="100" />
+        </label>
         <div class="sfx-test-row">
           <span class="sfx-test-lbl">试听材质脚步：</span>
           <button type="button" class="sfx-test-btn" data-surface="grass">🌿草地</button>
           <button type="button" class="sfx-test-btn" data-surface="dirt">🪨泥土</button>
           <button type="button" class="sfx-test-btn" data-surface="wood">🪵木板</button>
           <button type="button" class="sfx-test-btn" data-surface="snow">❄️雪地</button>
+          <button type="button" class="sfx-test-btn" data-surface="gravel">石子</button>
+          <button type="button" class="sfx-test-btn" data-surface="sand">沙滩</button>
+          <button type="button" class="sfx-test-btn" data-surface="ash">火山灰</button>
+          <button type="button" class="sfx-test-btn" data-surface="water">浅水</button>
         </div>
         <button id="btn-mute-all" class="mute-btn">🔊 声音已开启（点击静音）</button>
       </div>
@@ -210,7 +179,7 @@
       </div>
     </div>
 
-    <div id="biome-card" class="hud-bottom-left" role="button" tabindex="0" title="点击打开猪猪国全部地图，自由传送前往">
+    <div id="biome-card" hidden title="点击打开猪猪国全部地图，自由传送前往">
       <div class="biome-meta">
         <span id="biome-num">01</span>
         <span>·</span>
@@ -247,8 +216,8 @@
           <div class="help-grid">
             <div class="help-row"><span><kbd>1</kbd> / <kbd>2</kbd></span><em>切猪猪国王 / 将军</em></div>
             <div class="help-row"><span><kbd>F</kbd></span><em>3D 时装衣橱</em></div>
-            <div class="help-row"><span><kbd>M</kbd> / <kbd>R</kbd></span><em>星球全景 / 重置镜头</em></div>
-            <div class="help-row"><span><kbd>V</kbd></span><em>风物绘本 / 原版绘本 / 微缩 3D</em></div>
+            <div class="help-row"><span><kbd>M</kbd> / <kbd>R</kbd></span><em>全景后向外滚动选星 / 重置镜头</em></div>
+
           </div>
         </div>
         <div class="help-group">
@@ -264,11 +233,7 @@
         </div>
       </div>
 
-      <button id="btn-help" class="help-pill" type="button" title="展开 / 收起全部操作与 Apex 键位帮助 (H)">
-        <span class="btn-ico">⌨️</span>
-        <span class="btn-lbl">操作帮助</span>
-        <kbd>H</kbd>
-      </button>
+      
     </div>
     <div id="fps-crosshair" aria-hidden="true"></div>
   </div>
@@ -301,8 +266,8 @@
     </div>
   </div>
 
-  <!-- Interactive World Map Fast-Travel Drawer (opens when clicking bottom-left Biome Map Card!) -->
-  <div id="world-map-modal" aria-hidden="true">
+  <!-- Travel map -->
+  <div id="world-map-modal" inert aria-hidden="true">
     <div class="map-modal-card">
       <div class="map-modal-header">
         <div>
@@ -311,6 +276,26 @@
         </div>
         <button id="btn-close-map" class="map-close-btn" title="关闭地图">✕</button>
       </div>
+      <div id="atlas-location"></div>
+      <details class="route-guide" open>
+        <summary>步行路线图　·　金色石子路通往机场</summary>
+        <svg viewBox="0 0 550 136" role="img" aria-label="晨光绿野经北桥、西坡前往机场，支路通往猪妈妈家、风车山丘、球场、守望岭和溪边">
+          <g fill="none" stroke="#95c6b0" stroke-width="4" stroke-linejoin="round">
+            <path d="M22 30H104L144 70L104 111H22M99 30V52H54M144 70L196 30H295M144 70L198 111H295"/>
+            <path d="M144 70H511" stroke="#ffcb73" stroke-width="6"/>
+            <path d="M328 7Q354 35 328 70T328 130" stroke="#77bee0" stroke-width="6" opacity=".6"/>
+          </g>
+          <g fill="#fff0ca" stroke="#463744" stroke-width="2">
+            <circle cx="144" cy="70" r="8"/><circle cx="329" cy="70" r="7"/><circle cx="410" cy="70" r="6"/><circle cx="511" cy="70" r="8"/>
+          </g>
+          <g fill="#fff1d8" font-size="15" text-anchor="middle">
+            <text x="67" y="22">球场 · 风车山丘</text><text x="57" y="70">猪妈妈家</text><text x="62" y="132">主桥</text>
+            <text x="246" y="22">猪猪之家 · 守望岭</text><text x="246" y="132">银带小溪</text>
+            <text x="126" y="59">晨光绿野</text><text x="326" y="56">北桥</text>
+            <text x="410" y="94">雪山西坡</text><text x="500" y="56">国际机场</text>
+          </g>
+        </svg>
+      </details>
       <div id="map-dest-grid" class="map-dest-grid"></div>
     </div>
   </div>
@@ -359,28 +344,43 @@
 
   <!-- Inviting Storybook Start Overlay -->
   <div id="welcome-overlay">
-    <div class="welcome-card">
-      <div class="welcome-kicker">A LITTLE PRINCE FAIRYTALE PLANET</div>
-      <h1 class="welcome-title">猪猪国</h1>
-      <p class="welcome-desc">
-        “每个人的心里，都有一颗属于自己的小小星球。”<br />
-        在日升月落、星尘环绕的绘本星球上，伴着玻璃罩里的玫瑰、Kelvin Grove 风车与银带小溪，听轻音乐慢慢漫步吧。
-      </p>
-      <div class="welcome-cast">
-        <div class="cast-box">
-          <div class="cast-name">👑 猪猪国王（女 · 学者）</div>
-          <div class="cast-info">软萌奶白小猪，头戴三尖金球王冠、黑框圆眼镜，身披蓝灰星空厚绒斗篷，代表著作《猪猪国早餐选择之我见》。</div>
-        </div>
-        <div class="cast-box">
-          <div class="cast-name">⚔️ 猪猪将军（男 · 护卫）</div>
-          <div class="cast-info">身穿藏青敞怀短褂，背后斜背一把威风巨剑，忠心守护山河。</div>
-        </div>
-      </div>
-      <button id="start-btn">踏入猪猪国</button>
-      <div class="welcome-tip">电脑端：WASD 行走 · 1/2 切角 · F 换装 · E 互动 · P 放置漫游 · Z 沉浸挂机<br />手机端进入将自动开启「放置漫游」，手指可 360° 拖动旋转欣赏整颗星球</div>
+    <div class="title-scene">
+      <svg viewBox="0 0 540 235" aria-hidden="true">
+        <defs>
+          <radialGradient id="peach" cx=".3" cy=".23" r=".86"><stop stop-color="#fff7c3"/><stop offset="1" stop-color="#f4bc83"/></radialGradient>
+          <clipPath id="globe-edge"><circle cx="270" cy="120" r="95"/></clipPath>
+        </defs>
+        <g class="fireflies" fill="#ffe6ac">
+          <path id="spark" d="M90 32l3 10 9 3-9 3-3 10-3-10-9-3 9-3Z"/>
+          <use href="#spark" x="344" y="15"/><use href="#spark" x="53" y="128"/><use href="#spark" x="291" y="127"/>
+          <circle cx="180" cy="20" r="2"/><circle cx="398" cy="107" r="3"/><circle cx="62" cy="158" r="2"/>
+        </g>
+        <g class="tiny-world">
+          <circle cx="270" cy="120" r="95" fill="url(#peach)"/>
+          <g clip-path="url(#globe-edge)">
+            <path fill="#e29a78" d="M158 129l48-42 16 9 29-31 43 54 32-38 45 55v96H152Z"/>
+            <path fill="#fff2c2" d="M228 90l23-25 22 28-17-8-7 7-8-8Z"/>
+            <path fill="#6e9790" d="M152 158Q210 65 370 155v80H165Z"/>
+            <path fill="#426e71" d="M158 136Q215 182 288 130T393 127v116H142Z"/>
+            <path fill="#254961" d="M161 162Q240 116 387 172v64H172Z"/>
+            <path fill="#e8bc79" d="M287 145q-71 12-26 22t30 48h-29q42-28-12-40t37-30"/>
+            <path id="fir" d="M213 102l-11 26h5l-9 15h30l-9-15h5Z" fill="#234d53"/>
+            <use href="#fir" x="23" y="-6"/><use href="#fir" x="114" y="-10"/>
+            <path fill="#ffdda0" d="M266 119h40v28h-40Z"/><path fill="#b85440" d="M260 120l26-23 26 23Z"/>
+            <path fill="#5d464b" d="M282 147v-16a5 5 0 0110 0v16Z"/>
+            <circle cx="286" cy="112" r="4" fill="#ffdf93"/>
+            <g fill="#ffde8e" class="fireflies"><circle cx="223" cy="164" r="2"/><circle cx="322" cy="169" r="2"/><circle cx="308" cy="180" r="1.6"/></g>
+          </g>
+        </g>
+        <path d="M174 101C-68 219 442 160 439 68Q437 45 362 60" fill="none" stroke="#fff0bf" stroke-dasharray="4 6" opacity=".8"/>
+        <g class="post-plane" fill="#fff3cd"><path d="M-25 0L15-4Q26-1 15 2L-22 4L-29-7H-23L-15 0Z"/><path fill="#dc7853" d="M7 0L-6-17H-12L-3 0L-13 17H-5Z"/></g>
+      </svg>
+      <div class="edition">PIGGY KINGDOM　 /　南太平洋航线</div>
+      <h1>猪猪国</h1>
+      <p>每个人的心里，都有一颗属于自己的小小星球。</p>
+      <div class="load-track"><i></i></div>
+      <button id="start-btn" class="is-loading">点亮星球中…</button>
     </div>
   </div>
-
-  <script type="module" src="./src/main.js?v=76"></script>
-</body>
-</html>
+  <script type="module" src="./src/main.js?v=77"></script>
+</body></html>

@@ -1,10 +1,11 @@
+import {routes} from './paths.js?v=77';
 import * as THREE from '../vendor/three.module.min.js';
-import { sampleTerrain, WATER_R } from './planet.js?v=76';
-import { getPathFactor } from './paths.js?v=76';
+import { sampleTerrain, WATER_R } from './planet.js?v=77';
+import { getPathFactor } from './paths.js?v=77';
 
 /**
  * Boutique Silky 60fps Topographic Compass Minimap (借鉴《塞尔达旷野之息 / 原神》小地图机制)
- * - Pre-bakes a seamless 720×360 smooth topographic world atlas (hillshade + contour lines + anti-aliased rivers & paths)
+ * - Pre-bakes a seamless 432×216 smooth topographic world atlas (hillshade + contour lines + anti-aliased rivers & paths)
  * - Renders sub-pixel smoothly EVERY frame (<0.4ms) with ZERO 8x8 mosaic blocks and ZERO jerky snapping!
  * - Cohesive custom vector map symbols (integrated cleanly with the topographic parchment map, NOT jarring giant emojis!)
  * - Built-in Debug Geographic Coordinate System: X (Longitude -180..+180) & Y (Latitude -90..+90)
@@ -50,7 +51,7 @@ function mixRGB(c0, c1, t) {
 }
 
 /**
- * Pre-bakes a silky-smooth 720×360 equirectangular topographic terrain atlas ONCE at startup!
+ * Pre-bakes a silky-smooth 432×216 equirectangular topographic terrain atlas ONCE at startup!
  * Includes delicate Zelda-style elevation contour lines, soft hillshading, sandy banks & anti-aliased rivers.
  */
 function buildTopographicAtlas(atlasW = 720, atlasH = 360) {
@@ -172,7 +173,10 @@ function drawVectorLandmarkPin(ctx, x, y, kind, accentHex, scale = 1, alpha = 1,
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  if (kind === 'home') {
+  if(kind==='court'){
+    ctx.fillRect(-3,-4,6,8);ctx.strokeRect(-3,-4,6,8);
+    ctx.fillStyle='#fff9d9';ctx.fillRect(-4,-.6,8,1.2);
+  } else if (kind === 'home') {
     ctx.beginPath();
     ctx.moveTo(-4.5, 0.5);
     ctx.lineTo(0, -4.4);
@@ -282,8 +286,8 @@ export function createMinimap(canvas, config) {
   const mapR = W * 0.415;
   const maxAng = 0.72; // Crisp neighborhood zoom (~41°) so rivers, contours & landmarks read cleanly!
 
-  // Pre-bake smooth 720×360 topographic atlas ONCE at startup (ZERO per-frame sampleTerrain cost!)
-  const atlas = buildTopographicAtlas(720, 360);
+  // Pre-bake smooth 432×216 topographic atlas ONCE at startup (ZERO per-frame sampleTerrain cost!)
+  const atlas = buildTopographicAtlas(432, 216);
   const aW = atlas.width;
   const aH = atlas.height;
   const aPix = atlas.pixels;
@@ -425,6 +429,22 @@ export function createMinimap(canvas, config) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(bufCanvas, cx - mapR, cy - mapR, mapR * 2, mapR * 2);
+
+      ctx.save();
+      ctx.lineCap='round';ctx.lineJoin='round';
+      routes.forEach((route,index)=>{
+        const trunk=index===routes.length-1;
+        ctx.beginPath();let drawing=false;
+        for(let j=0;j<route.length;j+=3){
+          const p=projectToMap(route[j],frame);
+          if(p.onEdge){drawing=false;continue;}
+          if(drawing)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);
+          drawing=true;
+        }
+        ctx.lineWidth=trunk?4:2.6;ctx.strokeStyle='#684a38a0';ctx.stroke();
+        ctx.lineWidth=trunk?2.5:1.4;ctx.strokeStyle=trunk?'#ffca63':'#fff0c7';ctx.stroke();
+      });
+      ctx.restore();
 
       // Delicate inner parchment vignette for seamless edge integration
       const vig = ctx.createRadialGradient(cx, cy, mapR * 0.68, cx, cy, mapR);

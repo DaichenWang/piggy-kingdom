@@ -48,6 +48,7 @@ export function createCameraOptics(cfg = {}) {
   // 2. SEASON-inspired Analog Film Viewfinder UI (hidden unless toggled via C or 📷)
   const finder = document.createElement('section');
   finder.id = 'season-cam';
+  finder.inert=true;
   finder.setAttribute('aria-hidden', 'true');
   finder.innerHTML = `
     <div class="sc-frame">
@@ -114,6 +115,7 @@ export function createCameraOptics(cfg = {}) {
     photoMode = Boolean(on);
     document.body.classList.toggle('season-cam-open', photoMode);
     finder.classList.toggle('open', photoMode);
+    finder.inert=!photoMode;
     finder.setAttribute('aria-hidden', String(!photoMode));
     if (photoMode) {
       elLoc.textContent = activeCaptionFn();
@@ -208,6 +210,8 @@ export function createCameraOptics(cfg = {}) {
 
   window.addEventListener('keydown', (e) => {
     if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    if(document.body.matches('.playing,.choosing')||!document.querySelector('#welcome-overlay.hidden'))return;
+    if(document.querySelector('#pacific:is([data-mode=pass],[data-mode=drive],[data-mode=flight])'))return;
     if (e.code === 'KeyC' && !e.repeat) {
       e.preventDefault();
       e.stopImmediatePropagation();

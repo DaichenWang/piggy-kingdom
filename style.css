@@ -2154,3 +2154,5 @@ body.season-cam-open #pacific #islandLine {
   #season-cam .sc-frame { inset: 10px; }
   #season-cam .sc-polaroid { right: 18px; bottom: 118px; width: 185px; }
 }
+.route-guide{color:#ffdaa0;background:#393447;border-radius:14px;margin:12px 0;padding:12px 15px;font-size:14px}.route-guide summary{cursor:pointer}.route-guide svg{display:block;width:100%;margin-top:8px}
+#audio-panel{max-height:calc(100dvh - 102px);overflow-y:auto;overscroll-behavior:contain}

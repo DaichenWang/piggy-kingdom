@@ -1,9 +1,13 @@
-import {pacific} from './pacific.js?v=76';
-import {hub, atHub} from './airfield.js?v=76';
-import { updateWash, wash } from './lighting.js?v=76';
+import {family} from './family.js?v=77';
+import {tennis} from './tennis.js?v=77';
+import {courtDir,normal as courtNormal} from './courtSite.js?v=77';
+import {atlas} from './atlas.js?v=77';
+import {pacific} from './pacific.js?v=77';
+import {hub, atHub} from './airfield.js?v=77';
+import { updateWash, wash } from './lighting.js?v=77';
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager, createStorybookEnvMap } from './textures.js?v=76';
-import { createCameraOptics } from './cameraEffects.js?v=76';
+import { StyleManager, createStorybookEnvMap } from './textures.js?v=77';
+import { createCameraOptics } from './cameraEffects.js?v=77';
 import {
   ANCHORS,
   WATER_R,
@@ -15,22 +19,22 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=76';
-import { HOUSE_SPOTS, getPathFactor } from './paths.js?v=76';
-import { preloadBlenderAssets } from './modelLoader.js?v=76';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=76';
-import { buildWorldObjects } from './worldObjects.js?v=76';
-import { buildSkyCapsuleTrain } from './train.js?v=76';
-import { buildWorldCats } from './worldCats.js?v=76';
-import { buildBrushlandGrass } from './grass.js?v=76';
-import { buildSkyCatEvent } from './skyCat.js?v=76';
-import { buildWhirlwindEvent } from './whirlwind.js?v=76';
-import { buildFlightGadgetSystem } from './flightGadgets.js?v=76';
-import { buildWeatherSystem } from './weather.js?v=76';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=76';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=76';
-import { DailyDialogueManager, TRAVEL_MEMORIES } from './dialogues.js?v=76';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=76';
+} from './planet.js?v=77';
+import { HOUSE_SPOTS, getPathFactor, isAirportRoad } from './paths.js?v=77';
+import { preloadBlenderAssets } from './modelLoader.js?v=77';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=77';
+import { buildWorldObjects } from './worldObjects.js?v=77';
+import { buildSkyCapsuleTrain } from './train.js?v=77';
+import { buildWorldCats } from './worldCats.js?v=77';
+import { buildBrushlandGrass } from './grass.js?v=77';
+import { buildSkyCatEvent } from './skyCat.js?v=77';
+import { buildWhirlwindEvent } from './whirlwind.js?v=77';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=77';
+import { buildWeatherSystem } from './weather.js?v=77';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=77';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=77';
+import { DailyDialogueManager, TRAVEL_MEMORIES } from './dialogues.js?v=77';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=77';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -50,6 +54,7 @@ let bootTotalCount = 5;
 
 function refreshEarlyStartBtn() {
   if (!earlyStartBtn || bootReady) return;
+  document.documentElement.style.setProperty('--loaded',String(.05+.65*bootDoneCount/bootTotalCount));
   earlyStartBtn.classList.add('is-loading');
   earlyStartBtn.textContent = pendingEarlyStart
     ? `正在降落到猪猪国 (${bootDoneCount}/${bootTotalCount})...`
@@ -129,13 +134,22 @@ await preloadBlenderAssets((done, total) => {
 });
 
 // --- SKY TRAIN FIRST (so worldObjects trees strictly avoid the elevated viaduct!), THEN WORLD, CATS, GRASS ---
+async function revealStage(progress,label) {
+  document.documentElement.style.setProperty('--loaded',String(progress));
+  earlyStartBtn.textContent=label;
+  await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+}
+await revealStage(.72,'铺开河流与草坡…');
 const styleManager = new StyleManager();
 const planet = buildPlanet(scene, styleManager, { sunLight, hemiLight });
 const trainColliders = [];
 const skyTrain = buildSkyCapsuleTrain(scene, styleManager, trainColliders);
+await revealStage(.79,"为村庄点灯…");
 const world = buildWorldObjects(scene, styleManager, skyTrain);
 world.colliders.push(...trainColliders);
+const relatives=family(scene,world);
 const worldCats = buildWorldCats(scene, styleManager, world.colliders, world.riverBridges);
+await revealStage(.86,"风吹过草地…");
 const grass = buildBrushlandGrass(scene);
 const skyCat = buildSkyCatEvent(scene);
 const whirlwind = buildWhirlwindEvent(scene);
@@ -609,6 +623,7 @@ function getPiggyUmbrellaState(state) {
 
 function getSurfaceType(dir, walkInfo) {
   if (walkInfo.onBridge || walkInfo.onWoodFloor) return 'wood';
+  if(isAirportRoad(dir))return 'gravel';
   if (walkInfo.sample.snowFactor > 0.28) return 'snow';
   if (getPathFactor(dir) > 0.26 || walkInfo.sample.radius < WATER_R + 0.36) return 'dirt';
   return 'grass';
@@ -617,6 +632,18 @@ function getSurfaceType(dir, walkInfo) {
 function syncCharacterTransform(state, dt, elapsed) {
   const walkInfo = getWalkableRadius(state.dir);
   const { r } = walkInfo;
+  if(state===activeChar && isStarted) {
+    const surface=walkInfo.depth>0?'water':getSurfaceType(state.dir,walkInfo);
+    // Same phase and world coordinates as the macroWave in grass.js.
+    const pos=state.model.root.position;
+    const wave=.5+.5*Math.sin(pos.x*.16+pos.z*.14-elapsed*1.35)*Math.cos(pos.y*.14-pos.z*.12+elapsed*.65);
+    audio.field?.mix(surface,0,"",0,Math.max(walkInfo.sample.riverFactor,walkInfo.sample.lakeFactor),wave);
+    if(!skyTrain.isRiding && !flightGadgets.isFlying && !whirlwind.isActive && state.jumpY<.02 && state.lastSoundDir){
+      const distance=state.dir.distanceTo(state.lastSoundDir)*r;
+      audio.field?.walk(surface,distance,distance/Math.max(.001,dt));
+    }
+    (state.lastSoundDir ??= state.dir.clone()).copy(state.dir);
+  }
   const previousDepth = state.waterDepth;
 
   const isWhirlwindFlying = whirlwind.isActive && state === activeChar;
@@ -755,7 +782,7 @@ const sliderSfx = document.getElementById('vol-sfx');
 const btnMuteAll = document.getElementById('btn-mute-all');
 
 const btnMode = document.getElementById('btn-mode');
-const btnStyle = document.getElementById('btn-style');
+
 const btnChar = document.getElementById('btn-char');
 const btnFashion = document.getElementById('btn-fashion');
 const btnTime = document.getElementById('btn-time');
@@ -810,6 +837,7 @@ function toggleHelpDrawer() {
   audio.playSoftClick();
   const next = !elHelpDrawer.classList.contains('visible');
   if (next) {
+    btnAudio.classList.remove("active");
     exitPointerLockSafe();
     closeToolbox();
     elGuidePanel.classList.remove('visible');
@@ -870,6 +898,8 @@ function setBtnContent(btn, icon, label) {
 
 function closeToolbox() {
   if (!elToolboxDrawer) return;
+  elToolboxDrawer.inert=true;
+  btnToolbox.setAttribute('aria-expanded','false');
   elToolboxDrawer.classList.remove('visible');
   elToolboxDrawer.setAttribute('aria-hidden', 'true');
   if (btnToolbox) btnToolbox.classList.remove('active');
@@ -880,6 +910,7 @@ function toggleToolbox() {
   audio.playSoftClick();
   const next = !elToolboxDrawer.classList.contains('visible');
   if (next) {
+    btnAudio.classList.remove("active");
     exitPointerLockSafe();
     closeHelpDrawer();
     elGuidePanel.classList.remove('visible');
@@ -888,6 +919,8 @@ function toggleToolbox() {
     closeWardrobe();
     closeWorldMapModal();
   }
+  elToolboxDrawer.inert=!next;
+  btnToolbox.setAttribute('aria-expanded',String(next));
   elToolboxDrawer.classList.toggle('visible', next);
   elToolboxDrawer.setAttribute('aria-hidden', next ? 'false' : 'true');
   if (btnToolbox) btnToolbox.classList.toggle('active', next);
@@ -906,9 +939,12 @@ let isWardrobeOpen = false;
 let wardrobeTab = 'sets';
 let wardrobeYaw = 0.24;
 
+await revealStage(.92,"绘制旅行地图…");
 const minimap = minimapCanvas
   ? createMinimap(minimapCanvas, {
       landmarks: [
+        { kind:'home', dir:HOUSE_SPOTS[1].dir,accent:'#57baa8' },
+        { kind:'court', dir:courtNormal,accent:'#4199ce' },
         { kind: 'home', dir: HOUSE_SPOTS[0].dir, accent: '#d97a54' },
         { kind: 'train', dir: skyTrain.stationDir, accent: '#e8b948' },
         { kind: 'stone', dir: world.piggyStoneDir, accent: '#9b96a8' },
@@ -1484,9 +1520,17 @@ function triggerDailyConversation() {
   playDailyScript(script);
 }
 
+let lastCount=0, badgeTimeout;
 function updateWonderHUD() {
   const done = world.wonders.filter((w) => w.activated).length;
   elWonderCount.textContent = `${done} / ${world.wonders.length}`;
+  const pill=elWonderCount.parentElement;
+  if(done>lastCount){
+    clearTimeout(badgeTimeout);
+    pill.classList.add('earned');
+    badgeTimeout=setTimeout(()=>pill.classList.remove('earned'),4400);
+  }
+  lastCount=done;
   renderGuideList();
 }
 
@@ -1554,6 +1598,19 @@ function visitMemory(id) {
   if (actionMode === 'idle_roam') roamState.pauseTimer = 13.2;
 }
 
+function newDestinations(){
+  return [
+    {icon:'🎾',name:'蓝湾网球场',dir:courtNormal,desc:'澳网蓝色硬地 · 按 E 开球，落地时按空格回击。',go:()=>{
+      setActionMode("manual",false);teleportToDir(courtDir(0,9.2),courtNormal,null);
+      camDist=8;camPitch=.48;
+    }},
+    ...relatives.map((p,i)=>({name:['猪妈妈的小屋 · 猪将军的妈妈','小羊 · 猪大王的家人','龙虾妈妈 · 猪大王的妈妈'][i],
+      dir:p.dir,icon:['🏡','🐑','🦞'][i],desc:'在小屋门前的草坡，按 E 打招呼。',go:()=>{
+        setActionMode("manual",false);teleportToDir(p.landing,p.dir,null);camDist=5.6;camPitch=.315;camHeading.applyAxisAngle(activeChar.dir,.32);
+      }})),
+
+  ];
+}
 function buildWorldMapDestinations() {
   if (!elMapDestGrid) return;
   elMapDestGrid.innerHTML = '';
@@ -1562,11 +1619,12 @@ function buildWorldMapDestinations() {
   const houseFront = houseSpot.dir.clone().add(new THREE.Vector3(0.06, 0.02, 0.08)).normalize();
 
   const items = [
+    ...newDestinations(),
     {
       icon: '🏠',
       name: '猪猪之家（独立野外小屋）',
       dir: houseSpot.dir,
-      desc: '安静坐落在野外草坡的唯一小屋，可推门走入屋内喝茶烤火。',
+      desc: '安静坐落在野外草坡的小屋，可推门走入屋内喝茶烤火。',
       go: () => teleportToDir(houseFront, houseSpot.dir, '“回到我们安静又温馨的野外猪猪之家啦，快进屋歇歇脚吧！”'),
     },
     {
@@ -1665,13 +1723,16 @@ function openWorldMapModal() {
   elAudioPanel.classList.remove('visible');
   closeToolbox();
   if (btnGuide) btnGuide.classList.remove('active');
+  document.getElementById('atlas-location').textContent='当前位置　'+document.getElementById('biome-zh').textContent+'　·　'+document.getElementById('biome-caption').textContent;
   buildWorldMapDestinations();
+  elWorldMapModal.inert=false;
   elWorldMapModal.classList.add('visible');
   elWorldMapModal.setAttribute('aria-hidden', 'false');
 }
 
 function closeWorldMapModal() {
   if (!elWorldMapModal) return;
+  elWorldMapModal.inert=true;
   elWorldMapModal.classList.remove('visible');
   elWorldMapModal.setAttribute('aria-hidden', 'true');
 }
@@ -1693,6 +1754,16 @@ function renderGuideList() {
     elGuidePanel.classList.remove('visible');
   });
   elGuideList.appendChild(homeItem);
+  for(const stop of newDestinations()){
+    const row=document.createElement('button');
+    row.className='guide-item';
+    row.innerHTML='<span class="guide-dot">'+stop.icon+'</span><span class="guide-name">'+stop.name+'</span><span class="guide-go">前往</span>';
+    row.onclick=()=>{
+      elGuidePanel.classList.remove('visible');
+      btnGuide.classList.remove('active');audio.playSoftClick();stop.go();
+    };
+    elGuideList.append(row);
+  }
 
   // Quick shortcut to the Outdoor Busan Sky Capsule Train Station & Ticket-Seller Piggy!
   const trainItem = document.createElement('button');
@@ -1887,7 +1958,7 @@ function updateSfxUI() {
   const on = audio.sfxEnabled && !audio.muted;
   setBtnContent(btnSfx, on ? '👣' : '🔇', on ? '脚步音效' : '音效关闭');
   btnSfx.classList.toggle('active', on);
-  btnSfx.title = on ? '4 材质脚步与互动音效已开启（点击关闭）' : '脚步音效已关闭（点击开启）';
+  btnSfx.title = on ? '8 种材质的脚步与互动音效已开启（点击关闭）' : '脚步音效已关闭（点击开启）';
 }
 
 function toggleSfxEnabled() {
@@ -2233,20 +2304,6 @@ function toggleWardrobe() {
   else openWardrobe();
 }
 
-function toggleArtStyle() {
-  audio.playSoftClick();
-  const modes = ['paint', 'storybook', 'clean3d'];
-  const labels = ['风物绘本', '原版绘本', '微缩 3D'];
-  const i = (modes.indexOf(styleManager.mode) + 1) % modes.length;
-  styleManager.setMode(modes[i]);
-  elPaperOverlay.style.opacity = i === 2 ? '0' : '1';
-  btnStyle.classList.toggle('active', i !== 2);
-  setBtnContent(btnStyle, '🎨', labels[i]);
-  const hint = '按 V 切换至' + labels[(i + 1) % modes.length];
-  btnStyle.title = labels[i] + ' · ' + hint;
-  showToast('已切换至' + labels[i], hint, 2000);
-}
-
 function cycleTimeOfDay() {
   audio.playSoftClick();
   let nextStop = TIME_STOPS[0];
@@ -2406,7 +2463,20 @@ function atDesk() {
   return isStarted && !skyTrain.isRiding && !whirlwind.isActive && !flightGadgets.isFlying &&
     activeChar.dir.distanceTo(atHub(-2.3,1.1)) < .115;
 }
+function localActivity(){
+  if(!isStarted||skyTrain.isRiding||whirlwind.isActive||flightGadgets.isFlying||isOverview||isZenIdle)return;
+  if(court.near(activeChar.dir))return court;
+  let near=null,d=.103;
+  for(const r of relatives){
+    const dist=r.dir.distanceTo(activeChar.dir);
+    if(dist<d){near=r;d=dist;}
+  }
+  return near;
+}
 function triggerNearestWonder() {
+  const here=localActivity();
+  if(here===court){court.begin(activeChar.model);return;}
+  if(here){clearDialogueQueue();showToast(here.name,here.say(),3800);return;}
   if(atDesk()){air.checkIn();return;}
   // If currently riding the Busan Sky Capsule Train, E disembarks cleanly!
   if (skyTrain.isRiding) {
@@ -2494,6 +2564,7 @@ function triggerNearestWonder() {
 function startExperience() {
   if (isStarted) return;
   isStarted = true;
+  elWelcome.inert=true;
   elWelcome.classList.add('hidden');
   audio.unlock();
   audio.playSoftClick();
@@ -2518,19 +2589,6 @@ function startExperience() {
 }
 
 // --- EVENT LISTENERS ---
-elStartBtn.addEventListener('click', startExperience);
-elStartBtn.addEventListener('touchend', (e) => {
-  e.preventDefault();
-  startExperience();
-});
-bootReady = true;
-if (elStartBtn) {
-  elStartBtn.classList.remove('is-loading');
-  elStartBtn.textContent = '踏入猪猪国';
-}
-if (pendingEarlyStart) {
-  startExperience();
-}
 elZenExit.addEventListener('click', toggleZenIdle);
 if (elBiomeCard) {
   elBiomeCard.addEventListener('click', openWorldMapModal);
@@ -2549,7 +2607,7 @@ if (elWorldMapModal) {
 }
 
 btnMode.addEventListener('click', toggleActionMode);
-btnStyle.addEventListener('click', toggleArtStyle);
+
 btnChar.addEventListener('click', switchCharacter);
 if (btnCopter) btnCopter.addEventListener('click', () => toggleFlightGadget('copter'));
 if (btnJetpack) btnJetpack.addEventListener('click', () => toggleFlightGadget('jetpack'));
@@ -2614,11 +2672,15 @@ if (btnWhirlwind) {
     triggerWhirlwindWonder();
   });
 }
+document.getElementById('vol-stride').oninput=e=>{
+  audio.unlock();
+  if(audio.field)audio.field.cadence=Number(e.target.value)/100;
+};
 document.querySelectorAll('.sfx-test-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     audio.unlock();
     if (!audio.sfxEnabled) {
-      audio.sfxEnabled = true;
+      audio.toggleSfx();
       updateSfxUI();
     }
     audio.playFootstep(btn.dataset.surface || 'grass');
@@ -2640,6 +2702,14 @@ if (btnView) {
 if (btnHelp) btnHelp.addEventListener('click', toggleHelpDrawer);
 if (btnCloseHelp) btnCloseHelp.addEventListener('click', closeHelpDrawer);
 
+document.querySelector('#map-launch').onclick=()=>isWorldMapOpen()?closeWorldMapModal():openWorldMapModal();
+elToolboxDrawer.addEventListener('click',e=>{
+  const item=e.target.closest('[data-page]');
+  if(item){
+    elToolboxDrawer.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',String(b===item)));
+    elToolboxDrawer.querySelectorAll('[data-tab]').forEach(page=>page.hidden=page.dataset.tab!==item.dataset.page);
+  }else if(e.target.closest('.menu-item'))closeToolbox();
+});
 if (btnToolbox) btnToolbox.addEventListener('click', toggleToolbox);
 btnAudio.addEventListener('click', () => {
   audio.unlock();
@@ -2670,7 +2740,7 @@ if (sliderSfx) {
     const val = Number(e.target.value) / 100;
     audio.setChannelVolume('sfx', val);
     if (val > 0 && !audio.sfxEnabled) {
-      audio.sfxEnabled = true;
+      audio.toggleSfx();
       updateSfxUI();
     }
   });
@@ -2822,8 +2892,7 @@ window.addEventListener('keydown', (e) => {
     fpPitch = 0.04;
     camDist = 12.6;
     audio.playSoftClick();
-  } else if (e.code === 'KeyV') {
-    toggleArtStyle();
+
   } else if (e.code === 'KeyT') {
     cycleTimeOfDay();
   } else if (e.code === 'KeyU') {
@@ -2889,7 +2958,14 @@ window.addEventListener('pointercancel', () => {
   isDragging = false;
 });
 
+let podYaw=0,podPitch=.32,podZoom=6.87;
 function applyCameraLookDelta(dx, dy, sens) {
+  if(skyTrain.isRiding && !isOverview){
+    podYaw-=dx*sens;
+    podPitch=THREE.MathUtils.clamp(podPitch+dy*sens,-.32,1.29);
+    fpPitch=THREE.MathUtils.clamp(fpPitch-dy*sens,-1.18,1.24);
+    return;
+  }
   if (viewMode === 'first_person' && !isOverview && !isWardrobeOpen) {
     const qYaw = new THREE.Quaternion().setFromAxisAngle(activeChar.dir, -dx * sens);
     camHeading.applyQuaternion(qYaw);
@@ -2933,6 +3009,8 @@ canvas.addEventListener(
     e.preventDefault();
     if (isOverview) {
       overviewDist = THREE.MathUtils.clamp(overviewDist + e.deltaY * 0.04, 52, 120);
+    } else if(skyTrain.isRiding){
+      podZoom=THREE.MathUtils.clamp(podZoom+e.deltaY*.009,4.2,14);
     } else if (viewMode === 'first_person' && activeChar.jumpY > 0.04 && e.deltaY < 0) {
       // Subtle Apex Scroll-Up Tap-Strafe air lurch toward look direction!
       const up = activeChar.dir;
@@ -2964,7 +3042,7 @@ updateViewModeUI();
 updateWonderHUD();
 renderAudioPresets();
 syncAudioSliders();
-btnStyle.classList.add('active');
+
 
 // Helpful runtime inspection helpers for automated verification
 Object.assign(window.__piggyApp, {
@@ -3038,11 +3116,6 @@ function advanceCharacterSteps(charState, moveSpeed, dt) {
         const right = new THREE.Vector3().crossVectors(charState.dir, charState.forward).normalize();
         charState.stepSide *= -1;
         spawnSnowFootprint(charState.dir, right, charState.stepSide);
-      }
-      // Whisper-quiet ASMR surface-specific footstep audio for the active piggy!
-      if (charState === activeChar && isStarted && !skyTrain.isRiding) {
-        const surface = getSurfaceType(charState.dir, info);
-        audio.playFootstep(surface);
       }
     }
   }
@@ -3488,7 +3561,7 @@ function updateCamera(dt, elapsed) {
       const seatPose = skyTrain.getSeatedWorldPose(activeChar === queenState ? 'queen' : 'general');
       const eyePos = seatPose.pos.clone().addScaledVector(pod.up, 0.92);
       const lookDir = pod.forward
-        .clone()
+        .clone().applyAxisAngle(pod.up,podYaw)
         .multiplyScalar(Math.cos(fpPitch))
         .addScaledVector(pod.up, Math.sin(fpPitch))
         .normalize();
@@ -3500,9 +3573,9 @@ function updateCamera(dt, elapsed) {
     // Cozy scenic side-window camera framing BOTH seated piggies AND the passing planet panorama!
     const desiredPos = podCenter
       .clone()
-      .addScaledVector(pod.side, 6.4)
-      .addScaledVector(pod.up, 2.3)
-      .addScaledVector(pod.forward, -2.4);
+      .addScaledVector(pod.side, podZoom*Math.cos(podPitch)*Math.cos(podYaw-.36))
+      .addScaledVector(pod.up, podZoom*Math.sin(podPitch))
+      .addScaledVector(pod.forward, podZoom*Math.cos(podPitch)*Math.sin(podYaw-.36));
     const desiredLook = podCenter.clone().addScaledVector(pod.forward, 0.8);
     const smooth = Math.min(1, dt * 6.5);
     camPosSmooth.lerp(desiredPos, smooth);
@@ -3710,7 +3783,11 @@ function updateDayNightAndBiome(dt) {
   if (!framedMemory && nearestMeadowCat && activeChar.dir.distanceTo(nearestMeadowCat.dir) < .05) nearbyMemory = null;
 
   elInteract.classList.toggle("air-prompt",atDesk());
-  if(atDesk() && !isOverview && !isZenIdle) {
+  const here=localActivity();
+  if(here){
+    elInteractText.textContent=here===court?'蓝湾网球场 · 换上球衣开球':'打招呼 · '+here.name;
+    elInteract.classList.add('visible');
+  } else if(atDesk() && !isOverview && !isZenIdle) {
     elInteractText.textContent='售票员猪猪 · 飞往瓦努阿图';
     elInteract.classList.add('visible');
   } else if (skyTrain.isRiding && !isOverview && isStarted && !isZenIdle) {
@@ -3826,9 +3903,31 @@ function updateOverheadBubbles() {
   }
 }
 
+const court=tennis(scene,renderer,[queenModel,generalModel],fashion,audio,world,()=>{
+  clearAllKeys();exitPointerLockSafe();clearDialogueQueue();closeToolbox();audio.field?.mix('dirt');
+});
+const travel=atlas(renderer,{get mode(){return air.mode},transfer(home){air.transfer(home)}},
+  ()=>isStarted&&!camOptics.isPhotoMode&&((air.mode==='home'&&isOverview)||air.overview)&&!whirlwind.isActive,
+  ()=>{if(isOverview)toggleOverview();if(air.overview)air.globe(false);},
+  ()=>{clearAllKeys();closeToolbox();if(skyTrain.isRiding)toggleTrainRide();stopFlightImmediatelyAndGround();});
+await revealStage(.97,"准备南太平洋航线…");
 const air = await pacific({scene,renderer,camera,styleManager,world,queenModel,generalModel,camOptics,
   leave:()=>{exitPointerLockSafe();clearAllKeys();clearDialogueQueue();audio.setRainWeather(0);},
   home:()=>{clearAllKeys();visitMemory('airport');},audio});
+elStartBtn.addEventListener('click', startExperience);
+elStartBtn.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  startExperience();
+});
+document.documentElement.style.setProperty('--loaded','1');
+bootReady = true;
+if (elStartBtn) {
+  elStartBtn.classList.remove('is-loading');
+  elStartBtn.textContent = '踏入猪猪国';
+}
+if (pendingEarlyStart) {
+  startExperience();
+}
 const showPerfBadge = new URLSearchParams(window.location.search).has('perf');
 let perfEl = null, perfFrames = 0, perfAccum = 0, perfLast = performance.now();
 if (showPerfBadge) {
@@ -3851,19 +3950,41 @@ function tickPerfBadge() {
   }
 }
 
+// Re-evaluate resolution over full visible windows, never on individual slow frames.
+let windowStart=performance.now(),frameCount=0;
+const maxDpr=renderer.getPixelRatio();
+function adaptResolution(){
+  const now=performance.now();
+  if(document.hidden||camOptics.isPhotoMode||!isStarted){
+    frameCount=0;windowStart=now;return;
+  }
+  frameCount++;
+  if(now-windowStart<3400)return;
+  const fps=frameCount*1000/(now-windowStart);
+  const d=renderer.getPixelRatio();
+  const goal=fps<26?Math.max(Math.min(.85,maxDpr),d-.16):fps>53?Math.min(maxDpr,d+.08):d;
+  if(Math.abs(goal-d)>.01)renderer.setPixelRatio(goal);
+  windowStart=now;frameCount=0;
+}
 function animate() {
+  adaptResolution();
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
 
+  // The opaque welcome page has its own animation. Avoid rendering an invisible planet behind it.
+  if(!isStarted)return;
   const playerWorldPos = isStarted ? activeChar.model.root.position : null;
   const dayLightEarly = getDayLightingState(dayCycleT);
   const airportDark = Math.max(dayLightEarly.nightFactor, THREE.MathUtils.smoothstep(0.18 - dayLightEarly.lightDir.dot(hub), 0, 0.55));
+  if(court.frame(dt,elapsed)||travel(dt)){tickPerfBadge();return;}
+  for(const r of relatives)r.tick(elapsed,activeChar.dir.distanceTo(r.dir));
   if(air.frame(dt,elapsed,playerWorldPos,airportDark)) { tickPerfBadge(); return; }
   updateActiveMovement(dt);
   updateCompanionAI(dt);
 
   const dayLight = getDayLightingState(dayCycleT);
+  if(skyTrain.isRiding) audio.field?.mix("wood");
   skyTrain.update(dt, elapsed, dayLight.nightFactor, isStarted ? activeChar.dir : null, playerWorldPos);
 
   // Update Bamboo Copter & Jetpack flight altitude, trails, safe landing & Idle Roam spontaneous flying!

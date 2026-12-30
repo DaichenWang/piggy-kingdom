@@ -1,14 +1,18 @@
+import {crossing} from './skyPassage.js?v=77';
+import {expedition} from './expedition.js?v=77';
+import {trail,onRoute} from './tannaRoute.js?v=77';
+import {cameraRoof} from './tanna.js?v=77';
 import * as T from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
-import { airport } from './terminal.js?v=76';
-import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=76';
+import { airport } from './terminal.js?v=77';
+import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=77';
 import {
   terrain, walkTerrain, smoothWalkHeight, tanna, distanceToRim,
   sea, isWalkable, getTannaZone, TANNA_AIRPORT, ISLAND_RADIUS, RESORT_ANCHOR, JETTY_SPEC,
-} from './tanna.js?v=76';
-import { TRAVEL_MEMORIES } from './dialogues.js?v=76';
-import { wash } from './lighting.js?v=76';
-import { wrapAngle } from './npcGaze.js?v=76';
+} from './tanna.js?v=77';
+import { TRAVEL_MEMORIES } from './dialogues.js?v=77';
+import { wash } from './lighting.js?v=77';
+import { wrapAngle } from './npcGaze.js?v=77';
 
 const v = (...a) => new T.Vector3(...a);
 const { sin, cos, PI, hypot, max, min, abs } = Math;
@@ -21,40 +25,10 @@ const RESORT_LINES = [
   { speaker: '猪猪国王', text: '“左手是会喷火星的亚苏尔火山，右手是闪着蓝光的珊瑚海湾——塔那岛真像一页绘本。”' },
 ];
 
-function crossing() {
-  const scene = new T.Scene();
-  scene.background = new T.Color(0x253357);
-  const stars = [];
-  for (let i = 0; i < 2300; i++) stars.push(Math.random() * 116 - 58, Math.random() * 68 - 34, Math.random() * 70 - 54);
-  scene.add(new T.Points(
-    new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(stars, 3)),
-    new T.PointsMaterial({ size: .079, color: 0xffefc5 })
-  ));
-  const sun = new T.DirectionalLight(0xffcd93, 2.6);
-  sun.position.set(-6, 9, 4);
-  scene.add(sun, new T.HemisphereLight(0xffecdd, 0x7788ed, 1.7));
-  for (const s of [-1, 1]) {
-    const g = new T.IcosahedronGeometry(s < 0 ? 10 : 6.4, 26), p = g.attributes.position, c = [];
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const n = sin(.67 * x + cos(y)) + cos(.84 * y + sin(z)) + sin(z * .84);
-      const land = s === 1 ? n > 1.15 : n > -.25;
-      const col = new T.Color(land ? (n > 2 ? 0xbca795 : 0x7bb86e) : 0x359bb0);
-      col.lerp(new T.Color(0xfff7e4), S(sin(y * 2 + sin(x) + cos(z)) + .38 * sin(x * 2), .94, 1.37));
-      c.push(col.r, col.g, col.b);
-    }
-    g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
-    const ball = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }));
-    ball.position.set(s * 24, -6, -11);
-    scene.add(ball);
-  }
-  return scene;
-}
-
 export async function pacific({ scene, renderer, camera, styleManager, world, queenModel, generalModel, camOptics, leave, home, audio }) {
   const assets = (await new GLTFLoader().loadAsync('./assets/models/pacific.glb?v=73')).scene;
   const hub = airport(scene, assets, styleManager, world);
-  let isle, field, space, ship;
+  let isle, field, space, ship, rover, phase=2, reached=false, note="", until=0;
 
   const cam = new T.PerspectiveCamera(46, camera.aspect, .075, 360);
   const ui = document.createElement('section');
@@ -69,13 +43,13 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
   <p></p><div id="later">B 口　美国　筹备中　　 C 口　澳洲　筹备中</div><button id="board"></button></div>
   <div id="airTop"></div><button id="skipAir">跳过 ›</button>
   <div id="islandNav">
-    <button id="globe">全景</button>
-    <button id="crater">亚苏尔火山</button>
+    <button id="globe">全景</button><button id="isleMenu">地图 ☰</button>
+    <button id="crater">越野车上山</button>
     <button id="plains">月色灰原</button>
     <button id="beach">黑沙海岸</button>
     <button id="resort">海滨酒店</button>
     <button id="back">白草机场</button>
-    <button id="islandCam" title="SEASON 季节胶片相机 (C)">📷 相机</button>
+    <button id="returnAir">返航</button><button id="islandCam" title="SEASON 季节胶片相机 (C)">📷 相机</button>
   </div>
   <div id="stick"><i></i></div><div id="islandLine"></div><button id="islandAction"></button><div id="fadeAir"></div>`;
 
@@ -85,6 +59,9 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
 
   let mode = 'home', returning = false, time = 0, clock = 0;
   let drag, stick, dx = 0, dz = 0;
+  let hiking=false;
+  const onMountain=()=>!reached && hypot(x,z+27)<13.5;
+  const trailSteps=trail.getSpacedPoints(60);
   let overview = false, orbit = 0;
 
   // Tanna Island locomotion & smoothed vertical/camera states (prevents volcano bouncing!)
@@ -126,7 +103,11 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
   }
 
   function state(next) {
-    mode = next;
+    mode = next; hiking=false;
+    if(rover)rover.root.visible=true;
+    isle?.clearSight();
+    for(const plane of [hub.plane,field?.plane,ship])
+      plane?.children.forEach(o=>{if(o.name==='propWash')o.visible=next==='flight';});
     ui.dataset.mode = next;
     ui.classList.remove('boarding-out');
     document.body.classList.toggle('airborne', next !== 'home');
@@ -141,6 +122,7 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
     if (!isle) {
       isle = tanna(styleManager, renderer);
       field = airport(isle.scene, assets, styleManager, null, TANNA_AIRPORT);
+      rover=expedition(isle.scene);
       space = crossing();
       ship = hub.plane.clone();
       ship.position.set(0, 0, 0);
@@ -285,14 +267,20 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
 
   function globe(on) {
     overview = on;
+    if(rover)rover.root.visible=true;
+    isle.clearSight();
     isle.overview(on);
     $('#globe').textContent = on ? '落地' : '全景';
     ui.classList.toggle('orbit', on);
   }
+  $('#islandNav').addEventListener('click',e=>{
+    $('#islandNav').classList.toggle('expanded',e.target.id==='isleMenu'&&!$('#islandNav').classList.contains('expanded'));
+  });
   $('#globe').onclick = () => globe(!overview);
 
   function place(X, Z, Y = 0, P = .37) {
     globe(false);
+    hiking=false; until=0;
     x = X;
     z = Z;
     yaw = Y;
@@ -312,12 +300,50 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
     camLookSmooth.set(x, charY[0] + 1.05, z);
   }
 
-  // Updated navigation teleport points for the expanded Tanna Island!
-  $('#crater').onclick = () => { place(-2.05, -3.65, -.34, .88); isle.volcano.erupt(clock); camOptics?.impulse(0.08); };
-  $('#plains').onclick = () => place(15.2, -5.2, 1.18, .26);
-  $('#beach').onclick = () => place(21.4, 4.4, .42, .34);
-  $('#resort').onclick = () => place(-12.4, 10.2, 1.38, .34);
-  $('#back').onclick = () => place(TANNA_AIRPORT.x - 1.75, TANNA_AIRPORT.z + 2.45, 0, .42);
+  function hint(text,seconds=5){ note=text; until=clock+seconds; }
+  function airportStop(){
+    rover.reset();
+    place(4.84,15.56,.62,.42);
+    hint(reached?'白草机场  ·  按 E 办理返程。':'白草机场  ·  乘越野车穿过椰林，到山腰后沿橙色路桩徒步登顶。');
+  }
+  function boardRover(){
+    if(mode!=='island')return;
+    if(Math.hypot(x-2.3,z-16)>5){ airportStop(); return; }
+    globe(false); state('drive'); time=0; rover.board(pigs);
+    $('#skipAir').textContent='直接到步道口 ›';
+    $('#airTop').textContent='白草机场  /  出发';
+    camOptics?.setLetterbox(true);
+  }
+  function trailhead(){
+    rover.leave(pigs); state('island');
+    place(7.83,-20.88,1.72,.6);
+    followX=7.44;followZ=-22.18;
+    charY[1]=smoothWalkHeight(followX,followZ);
+    camOptics?.setLetterbox(false);
+    hint('沿橙色路桩徒步登顶，也可以按 E 结伴慢走。',7);
+  }
+  function drive(dt){
+    time+=dt;
+    if(time>=19){trailhead();return;}
+    const u=time/19;
+    $('#airTop').textContent=['白草机场  ·  椰林公路','山腰  ·  穿越雨林','月色灰原  ·  火山在前方','亚苏尔  ·  即将到达步道口'][Math.floor(u*4)];
+    $('#fadeAir').style.opacity=Math.max(0,1-time/.56,1-(19-time)/.52);
+    rover.render(u,cam,dt);
+    isle.clearSight(cam,rover.root.position.clone().add(v(0,1.25,0)),3.8);
+    pigs.forEach(p=>p.animate(clock,0,false,false,0,0,false,'ghibli'));
+    camOptics?.update(cam,dt,{targetFov:51,time:clock,sunStrength:0,enableBob:false});
+    audio.field?.mix('gravel',0,'truck',.32+.56*sin(PI*u)+.07*sin(32*u));
+    renderer.render(isle.scene,cam);
+  }
+  $('#crater').onclick=()=>{
+    if(!reached)boardRover();
+    else {place(.35,-21.95,.04,.87);isle.volcano.erupt(clock);}
+  };
+  $('#plains').onclick = () => place(13,-23.5,1.25,.32);
+  $('#beach').onclick = () => place(21.4,4.4,.42,.34);
+  $('#resort').onclick = () => place(-17.64,8.4,-1.56,.35);
+  $('#back').onclick=airportStop;
+  $('#returnAir').onclick=()=>{airportStop();checkIn();};
   $('#islandCam').onclick = () => camOptics?.togglePhotoMode();
 
   function arrive() {
@@ -342,12 +368,15 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
       home();
     } else {
       state('island');
-      place(TANNA_AIRPORT.x + 0.55, TANNA_AIRPORT.z + 2.15, 0.25, .44);
+      rover.reset(); reached=false;
+      $('#crater').textContent='越野车上山';
+      airportStop();
       isle.volcano.erupt(clock);
     }
   }
 
   $('#skipAir').onclick = () => {
+    if(mode==='drive'){trailhead();return;}
     if (mode === 'pass') {
       audio.playSoftClick();
       if (passPhase === 'boarding') launchFlight(false);
@@ -359,14 +388,15 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
 
   function act() {
     const zZone = getTannaZone(x, z);
-    if (zZone === 'gate') checkIn();
-    else if (zZone === 'rim') { memory = clock; memoryKind = 'yasur'; isle.volcano.erupt(clock); camOptics?.impulse(0.09); }
+    if (zZone === 'gate' || hypot(x-2.3,z-16)<4.6) { if(reached)checkIn();else boardRover(); }
+    else if (zZone === 'rim') { until=0; memory = clock; memoryKind = 'yasur'; isle.volcano.erupt(clock); camOptics?.impulse(0.09); }
     else if (zZone === 'resort' || zZone === 'jetty' || zZone === 'coral_beach') {
       memory = clock;
       memoryKind = 'resort';
       audio.playSoftClick();
     } else {
-      $('#crater').click();
+      if(onMountain()){ hiking=!hiking; until=0; }
+      else $('#crater').click();
     }
   }
   $('#islandAction').onclick = act;
@@ -376,8 +406,15 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
     e.stopImmediatePropagation();
     if (e.type === 'keyup') { held.delete(e.code); return; }
     if (e.code !== 'Tab') e.preventDefault();
+    if(camOptics?.isPhotoMode && e.code==='KeyE')return;
     held.add(e.code);
     if (e.repeat) return;
+    if(mode==='drive' && e.code==='Escape'){trailhead();return;}
+    if(mode==='island' && e.code==='KeyT'){
+      phase=(phase+1)%4; isle.setPhase(phase);
+      hint(['晨曦','白昼','黄昏','星夜'][phase],2);
+      return;
+    }
     if (mode === 'pass') {
       if (e.code === 'Escape') {
         if (passPhase === 'boarding') launchFlight(false);
@@ -760,6 +797,10 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
     }
 
     // Apply smooth 3A camera tracking & damped stamp impact shake
+    if(passPhase!=='boarding'){
+      camLPos.x+=1.29*wide; camLPos.y+=.99; camLPos.z+=.91*wide;
+      camLLook.y+=.15;
+    }
     const targetWorldPos = a.point(camLPos.x, camLPos.y, camLPos.z);
     const targetWorldLook = a.point(camLLook.x, camLLook.y, camLLook.z);
     _up.set(0, 1, 0).applyQuaternion(a.base.quaternion);
@@ -792,15 +833,15 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
   }
 
   /**
-   * Realistic Extended-Runway Flight Sequence (16s total):
+   * Realistic Extended-Runway Flight Sequence (19.5s total):
    * - Takeoff (0..5.5s): Full-length acceleration roll down the 26-unit runway -> rotation -> climb!
-   * - Crossing (5.5..10.0s): Starry South Pacific crossing between miniature worlds!
-   * - Landing (10.0..16.0s): Ocean/hill glideslope -> flare -> touchdown -> smooth braking rollout!
+   * - Crossing (5.5..13.5s): Starry South Pacific crossing between miniature worlds!
+   * - Landing (13.5..19.5s): Ocean/hill glideslope -> flare -> touchdown -> smooth braking rollout!
    *   On Tanna Island: lands nose-first TOWARD Mount Yasur volcano (-Z, rotY=PI) with ZERO U-turn!
    */
   const T_TAKEOFF = 5.5;
-  const T_CROSS_END = 10.0;
-  const T_TOTAL = 16.0;
+  const T_CROSS_END = 13.5;
+  const T_TOTAL = 19.5;
 
   function flight(dt) {
     time += dt;
@@ -824,7 +865,7 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
       const u = time / T_TAKEOFF; // 0 -> 1
 
       // Spool-up (0..0.14) -> long accelerating ground roll (0.14..0.68) -> rotation & liftoff (0.68..1.0)
-      const rollPhase = S(u, 0.06, 0.68);
+      const rollPhase = T.MathUtils.clamp((u-.06)/.62,0,1);
       const rollCurve = Math.pow(rollPhase, 1.85);
       const zStart = RUNWAY_Z_MIN + 2.4; // -9.6
       const zLiftoff = RUNWAY_Z_MAX - 3.0; // +11.0 (over 20 units of real ground roll!)
@@ -832,8 +873,8 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
 
       const pz = u <= 0.68
         ? lerp(zStart, zLiftoff, rollCurve)
-        : zLiftoff + airU * 23.5 + airU * airU * 9.5;
-      const py = .065 + Math.pow(airU, 1.75) * 19.5;
+        : zLiftoff + airU * 19.67 + airU * airU * 6.1;
+      const py = .065 + Math.pow(airU, 1.65) * 9.6;
 
       // Subtle runway rumble while rolling fast on wheels
       const rumble = u > 0.12 && u < 0.68 ? sin(time * 48) * 0.014 * rollPhase : 0;
@@ -883,8 +924,8 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
       if (u < touchU) {
         // Glideslope descent & gentle landing flare (nose slightly up!)
         const aU = u / touchU;
-        pz = lerp(zApproachStart, zTouchdown, aU);
-        py = .065 + Math.pow(1 - aU, 1.65) * 14.5;
+        pz = lerp(zApproachStart,zTouchdown,aU*(1+.16*(1-aU)));
+        py = .065 + Math.pow(1 - aU, 1.52) * 9.8;
         pitchX = lerp(0.05, -0.095, S(aU, 0.55, 0.96)); // Nose flares gently up right before wheels touch!
       } else {
         // Smooth decelerating braking rollout down the extended runway — ZERO U-turn!
@@ -930,13 +971,15 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
       // Starry South Pacific crossing
       const u = (time - T_TAKEOFF) / (T_CROSS_END - T_TAKEOFF);
       const s = returning ? -1 : 1;
-      ship.position.set((u - .5) * 42 * s, 1.8 * sin(u * PI), 0);
-      ship.rotation.set(0, s * PI / 2, -.28 * sin(u * PI * 2));
+      space.userData.tick(u);
+      ship.position.set((u-.5)*36*s,2.2*sin(u*PI),1.5*sin(2*PI*u));
+      ship.rotation.set(-.17*cos(PI*u),s*(PI/2-.25*cos(2*PI*u)),-.17*sin(u*PI*2),'YXZ');
       ship.children.filter(o => o.name === 'Rotor').forEach(m => { m.rotation.z += dt * 38; });
       pointCamera(
-        v(ship.position.x + s * (5 - 10 * u), 4, cam.aspect < 1 ? 18 : 10),
+        v(ship.position.x + s*(6-12*u), 4.4+1.4*sin(u*PI), (cam.aspect < 1 ? 23 : 13)+6*sin(PI*u)),
         ship.position.clone().add(v(0, 1, 0))
       );
+      camOptics?.update(cam,dt,{targetFov:49+6*sin(PI*u),time:clock,sunStrength:0,enableBob:false});
       renderer.render(space, cam);
     }
   }
@@ -950,25 +993,40 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
   function island(dt) {
     if (overview) {
       orbit += dt * .14;
-      const rad = max(118, 98 / cam.aspect);
-      pointCamera(v(sin(orbit) * rad * .62, rad * .76 - 18, cos(orbit) * rad * .62), v(0, -18, 0));
+      const rad = max(159, 142 / cam.aspect);
+      pointCamera(v(sin(orbit) * rad * .62, rad * .76 - 35, cos(orbit) * rad * .62), v(0, -35, 0));
       $('#airTop').textContent = '瓦努阿图　 /　塔那岛全景';
       renderer.render(isle.scene, cam);
       return;
     }
 
     const keyHeld = (a, b) => +(held.has(a) || held.has(b));
-    const h = dx + keyHeld('KeyD', 'ArrowRight') - keyHeld('KeyA', 'ArrowLeft');
-    const f = dz + keyHeld('KeyS', 'ArrowDown') - keyHeld('KeyW', 'ArrowUp');
+    let h = dx + keyHeld('KeyD', 'ArrowRight') - keyHeld('KeyA', 'ArrowLeft');
+    let f = dz + keyHeld('KeyS', 'ArrowDown') - keyHeld('KeyW', 'ArrowUp');
+    if(hypot(h,f)>.04 || drag)hiking=false;
+    if(hiking && onMountain()){
+      let best=Infinity,index=0;
+      trailSteps.forEach((p,i)=>{
+        const gap=hypot(x-p.x,z-p.z);
+        if(gap<best){best=gap;index=i;}
+      });
+      const dest=trailSteps[Math.min(index+4,60)];
+      const heading=Math.atan2(x-dest.x,z-dest.z);
+      yaw+=wrapAngle(heading-yaw)*(1-Math.exp(-dt*3.4));
+      pitch+=(.55-pitch)*(1-Math.exp(-dt*3));
+      h=.43*sin(yaw-heading);
+      f=-.43*cos(yaw-heading);
+    }
     const moveMag = hypot(h, f);
     const moving = moveMag > .04;
     const stride = dt * (held.has('ShiftLeft') || held.has('ShiftRight') ? 6.4 : 3.9) / max(1, moveMag);
 
     const stepX = (h * cos(yaw) + f * sin(yaw)) * stride;
     const stepZ = (f * cos(yaw) - h * sin(yaw)) * stride;
+    const oldX=x,oldZ=z;
     const nx = x + stepX, nz = z + stepZ;
-    if (isWalkable(nx, z)) x = nx;
-    if (isWalkable(x, nz)) z = nz;
+    if (isWalkable(nx, z) && !rover.blocks(nx,z)) x = nx;
+    if (isWalkable(x, nz) && !rover.blocks(x,nz)) z = nz;
 
     // Smooth companion follow with obstacle safety
     const prevFX = followX, prevFZ = followZ;
@@ -977,12 +1035,12 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
       const pull = 1 - 1.56 / gap;
       const candFX = followX + (x - followX) * pull;
       const candFZ = followZ + (z - followZ) * pull;
-      if (isWalkable(candFX, candFZ)) {
+      if (isWalkable(candFX, candFZ) && !rover.blocks(candFX,candFZ)) {
         followX = candFX;
         followZ = candFZ;
-      } else if (isWalkable(candFX, followZ)) {
+      } else if (isWalkable(candFX, followZ) && !rover.blocks(candFX,followZ)) {
         followX = candFX;
-      } else if (isWalkable(followX, candFZ)) {
+      } else if (isWalkable(followX, candFZ) && !rover.blocks(followX,candFZ)) {
         followZ = candFZ;
       }
     }
@@ -1018,6 +1076,12 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
 
     // Silky 3A camera follow with independent vertical damping & volcano rim ground clearance!
     const zone = getTannaZone(x, z);
+    const coast=['jetty','resort','black_beach','coral_beach'].includes(zone);
+    const surface=zone==='jetty'?'wood':onRoute(x,z)?'gravel':coast?'sand':zone==='rim'||zone==='plains'?'ash':zone==='gate'?'gravel':'grass';
+    const walked=hypot(x-oldX,z-oldZ);
+    audio.field?.mix(surface,coast?1:.09);
+    audio.field?.walk(surface,walked,walked/Math.max(dt,.001));
+    if(zone==='rim'&&!reached){ hiking=false; reached=true; $('#crater').textContent='亚苏尔火山'; hint('抵达亚苏尔火山  ·  按 E 看火山喷发'); }
     const targetLookX = x - sin(yaw) * (zone === 'rim' ? 2.8 : 1.45);
     const targetLookZ = z - cos(yaw) * (zone === 'rim' ? 2.8 : 1.45);
     const targetLookY = charY[0] + 1.08;
@@ -1048,6 +1112,13 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
     );
     desiredCam.y = max(desiredCam.y, minCamY);
 
+    // Raise the camera ray above roofs even when the camera itself is outside the hotel.
+    for(let k=2;k<=12;k++){
+      const u=k/12;
+      const roof=cameraRoof(lerp(x,desiredCam.x,u),lerp(z,desiredCam.z,u));
+      if(roof)desiredCam.y=max(desiredCam.y,targetLookY+(roof+.48-targetLookY)/u);
+    }
+    desiredCam.y=min(desiredCam.y,targetLookY+7.4);
     if (!islandCam.lengthSq()) {
       islandCam.copy(desiredCam);
     } else {
@@ -1057,6 +1128,8 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
     }
 
     pointCamera(islandCam, camLookSmooth);
+    isle.clearSight(cam,activePiggyWorld,2.22);
+    rover.avoidBlocking(cam,activePiggyWorld);
 
     if (camOptics) {
       const sprinting = moving && (held.has('ShiftLeft') || held.has('ShiftRight'));
@@ -1078,7 +1151,7 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
     // Dialogue & location HUD
     const lines = memoryKind === 'resort' ? RESORT_LINES : TRAVEL_MEMORIES.yasur.lines;
     const line = memory >= 0 && lines[Math.floor((clock - memory) / 4)];
-    $('#islandLine').textContent = line ? line.speaker + '　' + line.text : '';
+    $('#islandLine').textContent = clock<until ? note : line ? line.speaker + '　' + line.text : '';
 
     const zoneNames = {
       gate: '白草机场',
@@ -1090,15 +1163,16 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
       black_beach: '黑沙海岸',
       jungle: '南洋椰林',
     };
+    if(hypot(x-10.6,z+22)<5)zoneNames.plains='亚苏尔步道口';
     $('#airTop').textContent = '瓦努阿图  /  塔那岛　·　' + (zoneNames[zone] || '南洋椰林');
     $('#islandAction').textContent =
-      zone === 'gate'
-        ? 'E　验票回猪猪国'
+      (zone==='gate' || hypot(x-2.3,z-16)<4.6)
+        ? (reached?'E　验票回猪猪国':'E　乘越野车上山')
         : zone === 'rim'
           ? 'E　山里飞出的星星'
           : (zone === 'resort' || zone === 'jetty' || zone === 'coral_beach')
             ? 'E　听海风小憩'
-            : 'E　前往火山口';
+            : onMountain()?(hiking?'E　停下休息':'E　结伴徒步'):reached?'E　前往火山口':'E　前往乘车点';
 
     renderer.render(isle.scene, cam);
   }
@@ -1106,6 +1180,8 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
   state('home');
 
   return {
+    get mode(){return mode},get overview(){return overview},globe,
+    transfer(homebound){held.clear();leave();returning=homebound;arrive();},
     point: hub.point,
     checkIn,
     frame(dt, t, playerWorldPos = null, nightFactor = 0) {
@@ -1125,7 +1201,14 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
       cam.updateProjectionMatrix();
       if (isle) isle.update(dt, clock);
       wash.uPaint.value = false;
+      if(isle) {
+        isle.style(styleManager.mode);
+        if(field.plazaLight)field.plazaLight.intensity=phase===3?3.6:phase===2?1:0;
+      }
 
+      if(mode==='drive'){drive(dt);return true;}
+      if(mode==='flight') audio.field?.mix('air',0,'plane',.38+.55*sin(PI*time/T_TOTAL));
+      else if(mode==='pass'||overview) audio.field?.mix('wood');
       if (mode === 'pass') {
         updatePass(dt);
       } else if (mode === 'flight') {

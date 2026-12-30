@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=76';
+import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=77';
 
 /**
  * 「天上掉猫猫」Romantic Lucky Sky-Kitty Meteor Event:
@@ -213,7 +213,7 @@ export function buildSkyCatEvent(scene) {
 
   const state = {
     phase: 'idle', // 'idle' | 'falling' | 'boop_face' | 'hover_blessing'
-    timer: 34.0,   // Random sky-kitty event timer
+    timer: 115 + Math.random()*45,   // Random sky-kitty event timer
     stageT: 0,
     onLanding: null,
     onStartFalling: null,
@@ -376,7 +376,7 @@ export function buildSkyCatEvent(scene) {
 
         if (u >= 1) {
           this.phase = 'idle';
-          this.timer = 42 + Math.random() * 20;
+          this.timer = 165 + Math.random() * 115;
           kitty.group.visible = false;
           blessingGroup.visible = false;
         }

@@ -1,9 +1,9 @@
-import { wash, washGLSL } from './lighting.js?v=76';
+import { wash, washGLSL } from './lighting.js?v=77';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
-import { ANCHORS, WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=76';
-import { getPathFactor, isInsideHouseFloor } from './paths.js?v=76';
-import { createPainterlyGrassBladeTexture } from './textures.js?v=76';
+import { ANCHORS, WATER_R, sampleTerrain, getMeadowGroundColor } from './planet.js?v=77';
+import { getPathFactor, isInsideHouseFloor } from './paths.js?v=77';
+import { createPainterlyGrassBladeTexture } from './textures.js?v=77';
 
 /**
  * Blender 5.3.1 × Brushland × Studio Ghibli Velvety Meadow Grass Sea!
@@ -116,7 +116,9 @@ function createPainterlyGrassMaterial(uniforms, bladeTex, isWildflower = false) 
         float bendAmt = h * h * (0.20 * combinedWave + 0.04 * sin(uTime * 3.1 + aPhase));
 
         vec3 localPos = position;
-        localPos.x += bendAmt;
+        // Curved tips and a quieter, slightly irregular basal fan.
+        localPos.x += .086*h*h*sin(aPhase*5.1+3.6*h) + bendAmt;
+        localPos.z += .048*h*sin(5.4*h+aPhase);
         localPos.z += bendAmt * 0.58;
         // Subtle arc compression when bending in strong gusts (keeps blade length natural!)
         localPos.y -= abs(bendAmt) * 0.18 * h;
@@ -170,7 +172,15 @@ function createPainterlyGrassMaterial(uniforms, bladeTex, isWildflower = false) 
 
         // Seamless ground-to-root melting (rich Totoro meadow emerald depth!)
         vec3 grassCol = mix(vGroundCol * 0.78, midCol, smoothstep(0.0, 0.34, h));
-        grassCol *= mix(vec3(0.88), strokeSample.rgb, 0.62);
+        grassCol *= mix(vec3(0.86), strokeSample.rgb, 0.73);
+        float rib = 1.0-smoothstep(.012,.082,abs(vUv.x-.49-.038*sin(h*4.+bladeTone)));
+        float fibres = sin(75.*vUv.x+3.*sin(5.*h)+bladeTone*18.);
+        float meadowTint = .5+.5*sin(vGrassPos.x*1.16+vGrassPos.z*.77+vGrassPos.y*.63);
+        float stroke= smoothstep(.16,.61,h)*(1.-smoothstep(.85,1.,h));
+        grassCol *= .93+.13*meadowTint+.055*stroke*fibres;
+        grassCol += vec3(.052,.064,.018)*rib*stroke;
+        grassCol = mix(grassCol,vec3(.61,.63,.21),.19*meadowTint*smoothstep(.65,.97,h));
+        grassCol = mix(grassCol,vGroundCol*.79,.18*(1.-h));
 
         // Rich pastel wildflower petals on Blender-sculpted 5-petal blossoms
         vec3 petalCol = mix(vFlowerCol * 0.82, vFlowerCol * 1.18, smoothstep(0.15, 0.85, vUv.y));
@@ -228,9 +238,9 @@ export function buildBrushlandGrass(scene) {
   const rng = seededRandom(88421);
   // Balanced lush meadow sea split into 32 compact frustum-culled spatial cells (4 lat × 8 lon)
   // so Three.js automatically skips ~80% of out-of-view planet grass before issuing draw calls!
-  const maxLush = 10200;
+  const maxLush = 7300;
   const maxFlower = 2200;
-  const candidateSamples = 21000;
+  const candidateSamples = 16500;
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   const CELL_COUNT = 32;
 
@@ -272,9 +282,11 @@ export function buildBrushlandGrass(scene) {
     i < candidateSamples && (totalLush < maxLush || totalFlower < maxFlower);
     i++
   ) {
-    const y = 1 - (i / (candidateSamples - 1)) * 2;
+    // Permute the Fibonacci samples so a full bucket never strips a hemisphere.
+    const sampleIndex=i*7919%candidateSamples;
+    const y = 1 - (sampleIndex / (candidateSamples - 1)) * 2;
     const radAtY = Math.sqrt(Math.max(0, 1 - y * y));
-    const theta = goldenAngle * i + (rng() - 0.5) * 0.09;
+    const theta = goldenAngle * sampleIndex + (rng() - 0.5) * 0.09;
     dir.set(Math.cos(theta) * radAtY, y, Math.sin(theta) * radAtY).normalize();
 
     const s = sampleTerrain(dir);
@@ -307,8 +319,8 @@ export function buildBrushlandGrass(scene) {
 
     const edgeShorten = (pathF > .14 ? .68 : 1) * (.33 + .67 * bankFade);
     const isTallWheat = s.kelvinFactor > 0.35 && patchWave > 0.40;
-    const hScale = ((isTallWheat ? 1.24 : 0.90) + rng() * 0.52) * edgeShorten;
-    const wScale = (1.42 + rng() * 0.54) * edgeShorten;
+    const hScale = ((isTallWheat ? 1.17 : 0.76) + rng() * 0.52) * edgeShorten;
+    const wScale = (1.16 + rng() * 0.55) * edgeShorten;
     // Give wildflower clumps slightly fuller graceful visibility across the rolling meadow!
     const flowerBoost = rng() < 0.19 && totalFlower < maxFlower && bankFade > 0.42 && pathF < 0.16;
     const fScale = flowerBoost ? 1.15 : 1.0;
