@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { getTerrainRadius } from './planet.js?v=77';
+import { getTerrainRadius } from './planet.js?v=78';
 
 // Front is +Z. The figure, pedestal and flame are batched separately so the
 // lantern can breathe without animating the bronze or adding a point light.

@@ -1,4 +1,4 @@
-import { installWash } from './lighting.js?v=77';
+import { installWash } from './lighting.js?v=78';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {routes,HOUSE_SPOTS,garden,getPathFactor} from '../src/paths.js?v=77';
-import {sampleTerrain,ANCHORS,WATER_R} from '../src/planet.js?v=77';
-import {findExactRiverCrossing} from '../src/worldObjects.js?v=77';
-import {road,trail,onRoute} from '../src/tannaRoute.js?v=77';
-import {walkTerrain,sea} from '../src/tanna.js?v=77';
-import {courtDir} from '../src/courtSite.js?v=77';
-import {Soundscape} from '../src/soundscape.js?v=77';
+import {routes,HOUSE_SPOTS,garden,getPathFactor} from '../src/paths.js?v=78';
+import {sampleTerrain,ANCHORS,WATER_R} from '../src/planet.js?v=78';
+import {findExactRiverCrossing} from '../src/worldObjects.js?v=78';
+import {road,trail,onRoute} from '../src/tannaRoute.js?v=78';
+import {walkTerrain,sea} from '../src/tanna.js?v=78';
+import {courtDir} from '../src/courtSite.js?v=78';
+import {Soundscape} from '../src/soundscape.js?v=78';
 
 const bridge=findExactRiverCrossing(ANCHORS.riverBridgeNorth);
 for(const route of routes)for(const d of route){

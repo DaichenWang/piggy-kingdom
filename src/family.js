@@ -1,6 +1,7 @@
-import {placeOnSphere} from './planet.js?v=77';
-import {garden} from './paths.js?v=77';
-import {craft,group} from './craft.js?v=77';
+import {Vector3,Quaternion} from '../vendor/three.module.min.js';
+import {placeOnSphere,sampleTerrain} from './planet.js?v=78';
+import {garden} from './paths.js?v=78';
+import {craft,group} from './craft.js?v=78';
 const {sin,cos,PI}=Math;
 const cream=0xfff4d8,ink=0x482833,gold=0xffc362,rose=0xd5525d,jade=0x28868a;
 function relative(scene,i,dir){
@@ -22,8 +23,10 @@ function relative(scene,i,dir){
     for(let k=0;k<3;k++)a.oval(gold,0,.38+k*.114,.391-k*.025,.026);
   }
   h.oval(skin,0,0,0,.493,.433,.425);
+  const shoes=[];
   for(const s of [-1,1]){
-    a.oval(ink,s*.184,.133,.053,.117,.148,.153);
+    const shoe=group(body,s*.184,.133,.053),foot=craft(shoe);
+    foot.oval(ink,0,0,0,.117,.148,.153);foot.finish();shoes.push(shoe);
     h.oval(0xf38481,s*.275,-.068,.345,.089,.049,.025);
     e.oval(ink,s*.18,0,0,.037,.061,.027);
     e.oval(cream,s*.18-.008,.023,.024,.012);
@@ -81,28 +84,104 @@ function relative(scene,i,dir){
     if(sea)b.oval(0xf28d81,-s*.072,-.324,.03,.048,.069,.05,-s*.73);
     b.finish();g.rotation.z=s*.29;return g;
   });
-  let wave=0;
-  return (time,d)=>{
-    if(d>.85){root.visible=false;return;}
-    root.visible=true;
+  let wave=0, phase=0;
+  return (time,dt,position,heading,speed,engaged)=>{
+    placeOnSphere(root,dir,0);
+    const local=root.worldToLocal(position.clone());
+    const facing=Math.atan2(local.x,local.z);
+    const delta=facing-heading;
+    const gaze=Math.atan2(sin(delta),cos(delta));
+    root.rotateY(heading);
     const t=time+i*2;
-    wave+=((d<.129?1:0)-wave)*.1;
-    body.position.y=.014*sin(t*2.5);
+    phase+=speed*dt*7;
+    wave+=((Number(engaged)-wave)*(1-Math.exp(-5*dt)));
+    const stride=sin(phase)*Math.min(speed,1);
+    body.position.y=.014*sin(t*2.5)+.06*Math.abs(stride);
+    body.rotation.z=.052*stride;
+    shoes.forEach((shoe,k)=>{
+      const step=stride*(k?-1:1);
+      shoe.position.z=.053+step*.16;
+      shoe.position.y=.133+.09*Math.max(step,0);
+    });
     face.rotation.z=.058*sin(t*1.65);
-    face.rotation.y=.19*sin(t*.83);
+    face.rotation.y=.17*sin(t*.83)*(1-wave)+wave*Math.max(-.64,Math.min(.64,gaze));
     eyes.scale.y=sin(t*1.45)>.995?.08:1;
     hands[1].rotation.z=.32+wave*(1.88+.31*sin(8*t));
-    hands[0].rotation.x=-.29+.14*sin(t*2);
+    hands[0].rotation.x=-.29+.14*sin(t*2)+.5*stride;
+    hands[1].rotation.x=-.5*stride;
   };
 }
+
+function wander(scene,world,i,x,z,name,lines){
+  const dir=garden(x,z),animate=relative(scene,i,dir);
+  const collider={dir,radius:.48,label:name,roaming:true};
+  world.colliders.push(collider);
+  let dest=null,wait=i*.67,yaw=0,speed=0,n=0,engaged=false;
+  const up=new Vector3(0,1,0),rot=new Quaternion();
+  const safe=p=>!sampleTerrain(p).isWater && world.colliders.every(c=>
+    c===collider||p.distanceTo(c.dir)*33>c.radius+.6);
+  function landing(){
+    // Choose both the walking spot and the sight line back to the camera.
+    let best=garden(x,z+2.5), score=-Infinity;
+    for(let k=0;k<28;k++){
+      const a=k*2*PI/28,dx=sin(a),dz=cos(a);
+      const at=d=>garden(x+d*dx,z+d*dz);
+      const p=at(2.5);
+      if(!safe(p))continue;
+      let cost=0;
+      for(let d=1;d<=10;d+=.65){
+        const q=at(d);
+        if(Math.hypot(x+d*dx,z+d*dz)<4.4)cost+=10;
+        for(const c of world.colliders){
+          if(c===collider)continue;
+          const gap=q.distanceTo(c.dir)*33-c.radius;
+          if(gap<1.18)cost+=(1.18-gap)*(c.label==='train_pillar'?8:2);
+          if(c.roaming&&p.distanceTo(c.dir)<.081)cost+=4;
+        }
+      }
+      if(dz-cost>score){score=dz-cost;best=p}
+    }
+    return best;
+  }
+  return {dir,name,get landing(){return landing()},say:()=>lines[n++%lines.length],
+    tick(time,dt,player,friend){
+      const gap=dir.distanceTo(player.dir)*33;
+      engaged=gap<(engaged?3.9:3.25);
+      wait-=dt;
+      if(!engaged&&!dest&&wait<=0){
+        for(let k=0;k<16;k++){
+          const X=Math.random()*14-6.5,Z=3.7+Math.random()*7.5;
+          if(Math.hypot(X-x,Z-z)>2&&safe(garden(X,Z))){dest={x:X,z:Z};break}
+        }
+        if(!dest)wait=.6;
+      }
+      const target=engaged?player.dir:dest?garden(dest.x,dest.z):null;
+      let pace=0;
+      if(target){
+        rot.setFromUnitVectors(up,dir).invert();
+        const aim=target.clone().applyQuaternion(rot);
+        const angle=Math.atan2(aim.x,aim.z)-yaw;
+        const turn=Math.atan2(sin(angle),cos(angle));
+        yaw+=turn*(1-Math.exp(-dt*4));
+        if(!engaged&&dest&&Math.abs(turn)<.65){
+          const dx=dest.x-x,dz=dest.z-z,d=Math.hypot(dx,dz);
+          pace=Math.min(1.08+i*.08,d*3);
+          const step=dt*pace/Math.max(d,.001);
+          const point=garden(x+dx*step,z+dz*step);
+          if(d<.09||!safe(point)||point.distanceTo(friend.dir)<.046){
+            wait=d<.09?1.4+Math.random()*2:.36;dest=null;pace=0;
+          }else{x+=dx*step;z+=dz*step;dir.copy(point)}
+        }
+      }
+      speed+=(pace-speed)*(1-Math.exp(-dt*12));
+      animate(time,dt,player.model.root.position,yaw,speed,engaged);
+    }};
+}
+
 export function family(scene,world){
   return [
-    [-2.7,4.35,'猪妈妈','将军，今天也辛苦了。给你留了一碗热汤。','进屋歇歇脚吧，窗台上的花刚刚开。'],
-    [2,5,'小羊','大王，等晚风凉起来，咱们再去打球吧。','听，风经过草地的时候，一阵近，一阵远。'],
-    [5,4,'龙虾妈妈','小宝贝，妈妈把海边最亮的珍珠留给你了。','去看火山呀？回来记得讲给妈妈听。']
-  ].map(([x,z,name,...lines],i)=>{
-    const dir=garden(x,z);world.colliders.push({dir,radius:.48,label:name});
-    let n=0;
-    return {dir,landing:garden(x,z+2.55),name,tick:relative(scene,i,dir),say:()=>lines[n++%lines.length]};
-  });
+    [-2.7,4.35,'猪妈妈','今天辛苦啦。给你留了一碗热汤。','进屋歇歇脚吧，窗台上的花刚刚开。'],
+    [2,5,'小羊','等晚风凉一点，你要来打球吗？','听，风经过草地的时候，一阵近，一阵远。'],
+    [5,4,'龙虾妈妈','我把海边最亮的珍珠留给你啦。','去看火山呀？回来记得讲给妈妈听。']
+  ].map(([x,z,name,...lines],i)=>wander(scene,world,i,x,z,name,lines));
 }

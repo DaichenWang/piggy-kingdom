@@ -1,7 +1,7 @@
 
-import { makeLiberty } from './liberty.js?v=77';
+import { makeLiberty } from './liberty.js?v=78';
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture } from './textures.js?v=77';
+import { createGlowSpriteTexture } from './textures.js?v=78';
 import {
   ANCHORS,
   WATER_R,
@@ -10,11 +10,11 @@ import {
   getTerrainRadius,
   getSignedRiverMetric,
   placeOnSphere,
-} from './planet.js?v=77';
-import { routes, HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=77';
-import { createMouseChef, createNaiwa } from './characters.js?v=77';
-import { createNpcGazeController } from './npcGaze.js?v=77';
-import { instantiateBlenderAsset, batchStaticGroup } from './modelLoader.js?v=77';
+} from './planet.js?v=78';
+import { routes, HOUSE_SPOTS, registerClearing, getPathFactor } from './paths.js?v=78';
+import { createMouseChef, createNaiwa } from './characters.js?v=78';
+import { createNpcGazeController } from './npcGaze.js?v=78';
+import { instantiateBlenderAsset, batchStaticGroup } from './modelLoader.js?v=78';
 
 /**
  * Upgraded world objects for the enlarged (R = 33) 猪猪国 (Piggy Kingdom):
@@ -771,7 +771,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       promptZh: '在银带木桥放飞河灯',
       titleZh: '银带小溪 · 水车与河灯',
       toastZh: '暖黄的河灯顺着贯穿星球的银带小溪漂远，岸边浸在溪水里的大水车激起晶莹的白色水花。',
-      dialogue: { speaker: '猪猪将军', text: '“水车叶片正贴着溪水缓缓转动呢！陛下，我们站在桥上看河灯最安全也最清楚。”' },
+      dialogue: { speaker: '猪将军', text: '“水车叶片正贴着溪水缓缓转动呢！陛下，我们站在桥上看河灯最安全也最清楚。”' },
       activated: false,
       trigger() {
         activated = true;
@@ -1349,7 +1349,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       promptZh: '点燃守望烽火 · 唤醒塔顶明灯',
       titleZh: '将军守望岭 · 守望明灯塔',
       toastZh: '暖橘色的守望烽火在石塔下燃起，塔顶明灯散发出温柔又醒目的金光，照亮整片山谷。',
-      dialogue: { speaker: '猪猪将军', text: '“有我背上的宝剑与这座明灯塔在，夜里回家的路永远亮堂堂的！”' },
+      dialogue: { speaker: '猪将军', text: '“有我背上的宝剑与这座明灯塔在，夜里回家的路永远亮堂堂的！”' },
       activated: false,
       trigger() {
         activated = true;
@@ -1547,7 +1547,7 @@ export function buildWorldObjects(scene, styleManager, skyTrain = null) {
       promptZh: '摇响湖心星铃',
       titleZh: '星雾秘湖 · 湖心星铃',
       toastZh: '清越的铃声荡开层层星光涟漪，整片星雾秘湖在夜色里像一面温柔发亮的星空镜子。',
-      dialogue: { speaker: '猪猪将军', text: '“沿着小木桥走到湖心亭听水声，真是让人安心啊，陛下。”' },
+      dialogue: { speaker: '猪将军', text: '“沿着小木桥走到湖心亭听水声，真是让人安心啊，陛下。”' },
       activated: false,
       trigger() {
         activated = true;

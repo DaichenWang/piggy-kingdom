@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=77';
+import { createGlowSpriteTexture, createGoldenStarSpriteTexture } from './textures.js?v=78';
 
 /**
  * 「天上掉猫猫」Romantic Lucky Sky-Kitty Meteor Event:

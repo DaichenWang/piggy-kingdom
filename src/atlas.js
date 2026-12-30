@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {crossing} from './skyPassage.js?v=77';
+import {crossing} from './skyPassage.js?v=78';
 
 export function atlas(renderer,air,overview,land,clear) {
   const pane=document.createElement('section');

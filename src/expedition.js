@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
-import {road,trail} from './tannaRoute.js?v=77';
-import {terrain,walkTerrain} from './tanna.js?v=77';
+import {road,trail} from './tannaRoute.js?v=78';
+import {terrain,walkTerrain} from './tanna.js?v=78';
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 const up=V(0,1,0);
 const clamp=T.MathUtils.clamp;
@@ -118,24 +118,26 @@ export function expedition(scene){
   }
   markers.bake();
   const {root,wheels}=buildRover();
+  const size=.73;
+  root.scale.setScalar(size);
   scene.add(root);
   let previous=0;
   function pose(u){
     const p=road.getPointAt(u),dir=road.getTangentAt(u);
     const side=V(dir.z,0,-dir.x);
     function height(z,x){
-      return walkTerrain(p.x+dir.x*z+side.x*x,p.z+dir.z*z+side.z*x);
+      return walkTerrain(p.x+(dir.x*z+side.x*x)*size,p.z+(dir.z*z+side.z*x)*size);
     }
     const l=height(1.34,-1.18),r=height(1.34,1.18),a=height(-1.34,-1.18),b=height(-1.34,1.18);
-    dir.y=(l+r-a-b)/5.36; side.y=(r+b-l-a)/4.72;
+    dir.y=(l+r-a-b)/(5.36*size); side.y=(r+b-l-a)/(4.72*size);
     const normal=dir.clone().cross(side).normalize();
     side.crossVectors(normal,dir).normalize();
     root.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side,normal,dir.normalize()));
     root.position.set(p.x,(l+r+a+b)/4+.075,p.z);
     for(const w of wheels){
-      w.rotation.x+=(u-previous)*road.getLength()/.51;
-      const point=w.position.clone().setY(0).applyQuaternion(root.quaternion).add(root.position);
-      w.position.y=.51+clamp(walkTerrain(point.x,point.z)+.07-point.y,-.21,.21);
+      w.rotation.x+=(u-previous)*road.getLength()/(.51*size);
+      const point=w.position.clone().setY(0).multiplyScalar(size).applyQuaternion(root.quaternion).add(root.position);
+      w.position.y=.51+clamp((walkTerrain(point.x,point.z)+.07-point.y)/size,-.21,.21);
     }
     previous=u;
   }
@@ -150,7 +152,7 @@ export function expedition(scene){
       const ray=subject.clone().sub(eye);
       const rel=root.position.clone().add(V(0,1.46,0)).sub(eye);
       const t=rel.dot(ray)/Math.max(.001,ray.lengthSq());
-      root.visible=t<0 || t>1 || rel.addScaledVector(ray,-t).length()>2.32;
+      root.visible=t<0 || t>1 || rel.addScaledVector(ray,-t).length()>2.32*size;
     },
     blocks(x,z){
       if(Math.hypot(x-root.position.x,z-root.position.z)>3)return false;
@@ -161,7 +163,7 @@ export function expedition(scene){
       pose(0);
       pigs.forEach((pig,i)=>{
         scales[i]=pig.root.scale.clone();
-        root.add(pig.root); pig.root.scale.multiplyScalar(.82);
+        root.add(pig.root); pig.root.scale.multiplyScalar(.96);
         pig.root.rotation.set(0,0,0); pig.root.position.set(i?.55:-.55,.94,-.27);
       });
     },
@@ -175,7 +177,7 @@ export function expedition(scene){
       const ahead=road.getPointAt(Math.min(1,u+.076));
       const look=root.position.clone().lerp(ahead,.37);look.y=root.position.y+1.35;
       const spin=.77*Math.sin(t*5.8+.42);
-      const d=cam.aspect<1?9.6:8.2;
+      const d=cam.aspect<1?12.4:10.6;
       const target=root.localToWorld(V(d*Math.sin(spin),5.8+1.2*Math.sin(t*Math.PI),-d*Math.cos(spin)));
       target.y=Math.max(target.y,walkTerrain(target.x,target.z)+3.2);
       if(t<.01)cam.position.copy(target);

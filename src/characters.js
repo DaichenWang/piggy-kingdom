@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { instantiateBlenderAsset } from './modelLoader.js?v=77';
+import { instantiateBlenderAsset } from './modelLoader.js?v=78';
 
 /**
  * Blender 5.3.1 Studio-Sculpted 三渲二 (3D-to-2D) Character Cast for《猪猪国》(Piggy Kingdom)!
@@ -9,7 +9,7 @@ import { instantiateBlenderAsset } from './modelLoader.js?v=77';
  *
  * Cast:
  *  1. 猪猪国王 (Piggy Queen — Char_Queen: filigree pearl crown, round scholar glasses, folded starry cape)
- *  2. 猪猪将军 (Piggy General — Char_General: tailored navy haori, sculpted diamond-section back greatsword)
+ *  2. 猪将军 (Piggy General — Char_General: tailored navy haori, sculpted diamond-section back greatsword)
  *  3. 鼠鼠大厨 (Mouse Chef — Char_MouseChef: cupped big ears, pleated chef toque, apron, ladle & carryPivot)
  *  4. 售票员猪猪 (Ticket Piggy — Char_TicketPiggy: peaked stationmaster cap, conductor vest, bowtie & ticket)
  *  5. 彩蛋「奶娃」(Naiwa — Char_Naiwa: seamless mango-yellow pear body, potbelly, 4-finger paws & mint eyes)
@@ -626,7 +626,7 @@ export function createPiggyQueen(styleManager) {
 }
 
 /**
- * 2. 猪猪将军 (Piggy General)
+ * 2. 猪将军 (Piggy General)
  */
 export function createPiggyGeneral(styleManager) {
   const root = new THREE.Group();
@@ -675,7 +675,7 @@ export function createPiggyGeneral(styleManager) {
   return {
     root,
     id: 'general',
-    nameZh: '猪猪将军',
+    nameZh: '猪将军',
     titleZh: '背负巨剑的王国守护者',
     fashionRig,
     getJetNozzleWorldPositions: flightRig.getJetNozzleWorldPositions,

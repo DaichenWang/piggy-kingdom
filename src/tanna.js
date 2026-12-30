@@ -1,9 +1,9 @@
-import {onRoute} from './tannaRoute.js?v=77';
+import {onRoute} from './tannaRoute.js?v=78';
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { eruption, YASUR_Z } from './yasur.js?v=77';
-import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=77';
-import { createStorybookEnvMap } from './textures.js?v=77';
+import { eruption, YASUR_Z } from './yasur.js?v=78';
+import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=78';
+import { createStorybookEnvMap } from './textures.js?v=78';
 
 const { sin, cos, hypot, atan2, exp, abs, max, min } = Math;
 const { smoothstep: S, lerp } = T.MathUtils;
@@ -165,10 +165,10 @@ export function smoothWalkHeight(x, z) {
 
 // Resort & Airport static colliders (shared with isWalkable)
 const RESORT_BURES = [
-  { x: -14.8, z: 3.4, yaw: -1.32, scale: 1.0 },
-  { x: -15.4, z: 8.1, yaw: -1.55, scale: 1.05 },
-  { x: -14.4, z: 13.0, yaw: -1.82, scale: 1.0 },
-  { x: -9.4, z: 3.5, yaw: -0.92, scale: 0.96 },
+  { x: -14.8, z: 3.4, yaw: -1.32, scale: 1.24 },
+  { x: -15.4, z: 8.1, yaw: -1.55, scale: 1.21 },
+  { x: -14.4, z: 13.0, yaw: -1.82, scale: 1.22 },
+  { x: -9.4, z: 3.5, yaw: -0.92, scale: 1.18 },
 ];
 const PAVILION_POS = { x: -10.8, z: 8.2 };
 const POOL_BOX = { x: -10.8, z: 12.8, hw: 2.05, hd: 1.35 };
@@ -196,15 +196,15 @@ export function isWalkable(x, z) {
   for (const b of RESORT_BURES) {
     if (hypot(x - b.x, z - b.z) < 1.62 * b.scale) return false;
   }
-  if (abs(x - PAVILION_POS.x) < 1.85 && abs(z - PAVILION_POS.z) < 1.55) return false;
+  if (abs(x - PAVILION_POS.x) < 2.68 && abs(z - PAVILION_POS.z) < 2.12) return false;
   if (abs(x - POOL_BOX.x) < POOL_BOX.hw && abs(z - POOL_BOX.z) < POOL_BOX.hd) return false;
 
   return true;
 }
 
 export function cameraRoof(x,z) {
-  if(RESORT_BURES.some(b=>hypot(x-b.x,z-b.z)<2.05*b.scale)) return 4.5;
-  if(abs(x-PAVILION_POS.x)<2.65 && abs(z-PAVILION_POS.z)<2.12) return 6.25;
+  if(RESORT_BURES.some(b=>hypot(x-b.x,z-b.z)<2.05*b.scale)) return 6.3;
+  if(abs(x-PAVILION_POS.x)<3.75 && abs(z-PAVILION_POS.z)<2.92) return 9.5;
   return 0;
 }
 
@@ -313,7 +313,7 @@ function buildWhiteGrassResort(scene, styleManager = null) {
     const bure = new T.Group();
     bure.position.set(b.x, y, b.z);
     bure.rotation.y = b.yaw;
-    bure.scale.setScalar(b.scale);
+    bure.scale.set(b.scale,b.scale*1.12,b.scale);
     group.add(bure);
 
     // Timber stilts & raised oceanfront veranda deck
@@ -367,6 +367,7 @@ function buildWhiteGrassResort(scene, styleManager = null) {
     const py = walkTerrain(px, pz);
     const pav = new T.Group();
     pav.position.set(px, py, pz);
+    pav.scale.set(1.38,1.52,1.33);
     group.add(pav);
 
     // Elevated wide timber terrace

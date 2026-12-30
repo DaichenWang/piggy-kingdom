@@ -1,6 +1,6 @@
-import {craft,group} from './craft.js?v=77';
+import {craft,group} from './craft.js?v=78';
 import * as THREE from '../vendor/three.module.min.js';
-import { instantiateBlenderAsset } from './modelLoader.js?v=77';
+import { instantiateBlenderAsset } from './modelLoader.js?v=78';
 
 /**
  * Eggy Party (蛋仔派对) × Studio Ghibli 3D Fashion & Wardrobe System for《猪猪国》!
@@ -8,7 +8,7 @@ import { instantiateBlenderAsset } from './modelLoader.js?v=77';
  *     ✨ 套装 (Full Sets) | 🎩 头饰 (Headwear) | 👓 脸饰 (Facewear) |
  *     🧥 衣装 (Outfit Dye) | 🎒 背饰 (Back Accessories) | 🎨 肤色 (Plush Fur Palette)
  * - Every 3D hat, glasses & back accessory is sculpted in Blender 5.3.1 (`ghibli_fashion.glb`)
- * - Independently dresses BOTH 猪猪国王 (1) & 猪猪将军 (2), persisted automatically in localStorage!
+ * - Independently dresses BOTH 猪猪国王 (1) & 猪将军 (2), persisted automatically in localStorage!
  * - Includes an Eggy-Party style 3D starlight confetti burst on every outfit swap!
  */
 
@@ -40,7 +40,7 @@ export const FASHION_CATALOG = {
       name: '赛博夜行机能',
       icon: '⚡',
       rarity: 'supreme',
-      desc: '将军帅气机能风！战术护目帽 + 霓虹面镜 + 暗夜黑衣 + 战术光刃包',
+      desc: '猪将军帅气机能风！战术护目帽 + 霓虹面镜 + 暗夜黑衣 + 战术光刃包',
       loadout: { head: 'Hat_TechHood', face: 'Face_TechVisor', outfit: 'tech_obsidian', back: 'Back_TechPack', skin: 'default' },
     },
     {
@@ -94,7 +94,7 @@ export const FASHION_CATALOG = {
   ],
 
   head: [
-    { id: 'default', name: '原初头饰', icon: '👑', rarity: 'classic', desc: '猪猪国王保留金冠，将军保持清爽' },
+    { id: 'default', name: '原初头饰', icon: '👑', rarity: 'classic', desc: '猪猪国王保留金冠，猪将军保持清爽' },
     {id:'sunvisor',name:'海蓝遮阳帽',icon:'🧢',rarity:'classic',desc:'薄荷色双条纹帽檐'},
     { id: 'Hat_TechHood', name: '机能战术护目帽', icon: '⚡', rarity: 'supreme', desc: '暗夜战术鸭舌帽 + 发光霓虹青护目镜' },
     { id: 'Hat_BambooDouli', name: '侠客竹编斗笠', icon: '🎋', rarity: 'supreme', desc: '古风宽檐竹斗笠配朱红丝带与金顶' },
@@ -109,7 +109,7 @@ export const FASHION_CATALOG = {
   ],
 
   face: [
-    { id: 'default', name: '原初脸饰', icon: '🤓', rarity: 'classic', desc: '猪猪国王黑框圆镜，将军清爽原貌' },
+    { id: 'default', name: '原初脸饰', icon: '🤓', rarity: 'classic', desc: '猪猪国王黑框圆镜，猪将军清爽原貌' },
     { id: 'Face_TechVisor', name: '赛博霓虹战术镜', icon: '🕶️', rarity: 'supreme', desc: '机能风一体式黑曜护目镜 + 霓虹青光条' },
     { id: 'Face_WuxiaMark', name: '眉心朱砂花钿', icon: '💮', rarity: 'legend', desc: '古风眉心描金朱砂莲纹印记' },
     { id: 'Face_CoolShades', name: '潮酷星星墨镜', icon: '⭐', rarity: 'legend', desc: '金边复古墨镜点缀发光小星星' },
@@ -134,7 +134,7 @@ export const FASHION_CATALOG = {
   ],
 
   back: [
-    { id: 'default', name: '原初背饰', icon: '🗡️', rarity: 'classic', desc: '猪猪将军背银刃巨剑，国王轻装' },
+    { id: 'default', name: '原初背饰', icon: '🗡️', rarity: 'classic', desc: '猪将军背银刃巨剑，国王轻装' },
     { id: 'Back_TechPack', name: '机能战术光刃包', icon: '⚡', rarity: 'supreme', desc: '赛博装甲战术包 + 霓虹青光刃太刀' },
     { id: 'Back_ScrollSword', name: '青锋古剑与画卷', icon: '📜', rarity: 'supreme', desc: '朱漆古剑玉首红穗 + 锦缎诗画卷轴' },
     { id: 'Back_PaperUmbrella', name: '烟雨江南油纸伞', icon: '⛱️', rarity: 'legend', desc: '古风斜背红边象牙白竹骨油纸伞' },

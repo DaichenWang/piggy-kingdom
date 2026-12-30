@@ -1,13 +1,14 @@
-import {family} from './family.js?v=77';
-import {tennis} from './tennis.js?v=77';
-import {courtDir,normal as courtNormal} from './courtSite.js?v=77';
-import {atlas} from './atlas.js?v=77';
-import {pacific} from './pacific.js?v=77';
-import {hub, atHub} from './airfield.js?v=77';
-import { updateWash, wash } from './lighting.js?v=77';
+import {setupHud,anchorPrompt} from './fieldHud.js?v=78';
+import {family} from './family.js?v=78';
+import {tennis} from './tennis.js?v=78';
+import {courtDir,normal as courtNormal} from './courtSite.js?v=78';
+import {atlas} from './atlas.js?v=78';
+import {pacific} from './pacific.js?v=78';
+import {hub, atHub} from './airfield.js?v=78';
+import { updateWash, wash } from './lighting.js?v=78';
 import * as THREE from '../vendor/three.module.min.js';
-import { StyleManager, createStorybookEnvMap } from './textures.js?v=77';
-import { createCameraOptics } from './cameraEffects.js?v=77';
+import { StyleManager, createStorybookEnvMap } from './textures.js?v=78';
+import { createCameraOptics } from './cameraEffects.js?v=78';
 import {
   ANCHORS,
   WATER_R,
@@ -19,22 +20,22 @@ import {
   getNightFactor,
   getDayLightingState,
   buildPlanet,
-} from './planet.js?v=77';
-import { HOUSE_SPOTS, getPathFactor, isAirportRoad } from './paths.js?v=77';
-import { preloadBlenderAssets } from './modelLoader.js?v=77';
-import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=77';
-import { buildWorldObjects } from './worldObjects.js?v=77';
-import { buildSkyCapsuleTrain } from './train.js?v=77';
-import { buildWorldCats } from './worldCats.js?v=77';
-import { buildBrushlandGrass } from './grass.js?v=77';
-import { buildSkyCatEvent } from './skyCat.js?v=77';
-import { buildWhirlwindEvent } from './whirlwind.js?v=77';
-import { buildFlightGadgetSystem } from './flightGadgets.js?v=77';
-import { buildWeatherSystem } from './weather.js?v=77';
-import { createMinimap, dirToDebugCoords } from './minimap.js?v=77';
-import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=77';
-import { DailyDialogueManager, TRAVEL_MEMORIES } from './dialogues.js?v=77';
-import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=77';
+} from './planet.js?v=78';
+import { HOUSE_SPOTS, getPathFactor, isAirportRoad } from './paths.js?v=78';
+import { preloadBlenderAssets } from './modelLoader.js?v=78';
+import { createPiggyQueen, createPiggyGeneral } from './characters.js?v=78';
+import { buildWorldObjects } from './worldObjects.js?v=78';
+import { buildSkyCapsuleTrain } from './train.js?v=78';
+import { buildWorldCats } from './worldCats.js?v=78';
+import { buildBrushlandGrass } from './grass.js?v=78';
+import { buildSkyCatEvent } from './skyCat.js?v=78';
+import { buildWhirlwindEvent } from './whirlwind.js?v=78';
+import { buildFlightGadgetSystem } from './flightGadgets.js?v=78';
+import { buildWeatherSystem } from './weather.js?v=78';
+import { createMinimap, dirToDebugCoords } from './minimap.js?v=78';
+import { CozyAudio, AUDIO_PRESETS } from './audio.js?v=78';
+import { DailyDialogueManager, TRAVEL_MEMORIES } from './dialogues.js?v=78';
+import { FashionManager, FASHION_CATALOG, RARITY_META } from './fashion.js?v=78';
 
 /**
  * 猪猪国 · 绘本星球漫游 (PIGGY KINGDOM — A STORYBOOK PLANET)
@@ -83,7 +84,7 @@ const isCoarseMobile =
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isCoarseMobile, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarseMobile ? 1.2 : 1.5));
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -225,7 +226,7 @@ let companionChar = generalState;
 // --- ACTION MODE: 'manual' (自由操控) | 'idle_roam' (放置漫游) ---
 let actionMode = 'manual';
 let umbrellaMode = 'auto'; // 'auto' (雨雪自动打伞) | 'open' (手动常开) | 'closed' (手动收起)
-let umbrellaPattern = 'auto'; // 'auto' (国王粉猪猪伞 / 将军奶油猫猫伞 / 古风油纸伞) | 'piggy' | 'cat' | 'ghibli' | 'guofeng'
+let umbrellaPattern = 'auto'; // 'auto' (国王粉猪猪伞 / 猪将军奶油猫猫伞 / 古风油纸伞) | 'piggy' | 'cat' | 'ghibli' | 'guofeng'
 let wasRainingLastFrame = false;
 
 const initialRoute = (world.roamRoutes && world.roamRoutes[0]) || { stops: world.roamWaypoints };
@@ -1002,6 +1003,7 @@ let isDialoguePlaying = false;
 let currentBiomeId = '';
 let nearestWonder = null;
 let nearCookedMeatDock = false;
+let greeting=null;
 let nearTrainStation = false;
 let wasNearTrainStation = false;
 let nearNaiwa = false;
@@ -1077,7 +1079,7 @@ if (world.steamingEvent) {
     const msg =
       companionChar === generalState
         ? '“陛下快看！鼠鼠大厨已经把鲜肉放到河面上开始做「流水蒸肉」啦，漂到下游就会慢慢蒸好哦！”'
-        : '“将军快看溪水！鼠鼠大厨已经开始制作「流水蒸肉」啦，鲜肉正借着河底地热慢慢变熟呢！”';
+        : '“快看溪水！鼠鼠大厨已经开始制作「流水蒸肉」啦，鲜肉正借着河底地热慢慢变熟呢！”';
     setTimeout(() => {
       if (!playingMemory) showDialogue(compName, msg, 5400);
     }, 650);
@@ -1091,7 +1093,7 @@ skyCat.onStartFalling = (targetChar) => {
   const spotLine =
     companionChar === generalState
       ? '“陛下快抬头！天上掉下一只亮晶晶的透明猫猫流星，正朝您飞过来呢！”'
-      : '“将军快看天上！有一只半透明的星光小猫流星正软乎乎朝你飘下来啦！”';
+      : '“快看天上！有一只半透明的星光小猫流星正软乎乎朝你飘下来啦！”';
   showDialogue(compName, spotLine, 2600);
 };
 
@@ -1108,11 +1110,11 @@ skyCat.onLanding = (targetChar) => {
     lines: isQueenTarget
       ? [
           { speaker: '猪猪国王', text: '“呀！透明发光的小猫流星软乎乎地落在我的鼻尖上啦，黑框眼镜都沾满金色星光了～”' },
-          { speaker: '猪猪将军', text: '“哈哈，传说被天降透明猫猫贴过脸颊，猪猪国王一整天都会被好运紧紧包围呢！”' },
+          { speaker: '猪将军', text: '“哈哈，传说被天降透明猫猫贴过脸颊，猪猪国王一整天都会被好运紧紧包围呢！”' },
         ]
       : [
-          { speaker: '猪猪将军', text: '“呜哇！一只暖呼呼的透明星光小猫直接落在我脸上啦，痒痒的又好温柔！”' },
-          { speaker: '猪猪国王', text: '“快许个愿吧将军！天上掉猫猫可是猪猪国最浪漫、最带来好运的星光奇迹哦！”' },
+          { speaker: '猪将军', text: '“呜哇！一只暖呼呼的透明星光小猫直接落在我脸上啦，痒痒的又好温柔！”' },
+          { speaker: '猪猪国王', text: '“快许个愿吧！天上掉猫猫可是猪猪国最浪漫、最带来好运的星光奇迹哦！”' },
         ],
   });
 };
@@ -1155,7 +1157,7 @@ whirlwind.onApproach = (targetChar) => {
     compName,
     companionChar === generalState
       ? '“陛下快抓紧小伞！一阵软绵绵的小龙卷风卷过来啦，别怕，撑伞就能慢慢飘下来！”'
-      : '“将军快把小伞撑开！这阵调皮的童话旋风要把我们带上云端看风景啦！”',
+      : '“快把小伞撑开！这阵调皮的童话旋风要把我们带上云端看风景啦！”',
     3600
   );
 };
@@ -1306,7 +1308,7 @@ function toggleFlightGadget(mode) {
     if (!isDialoguePlaying) {
       const copterLines = [
         '“带上竹蜻蜓飞上天空啦！从云朵旁边俯瞰猪猪国，风车和小溪都变得毛茸茸的～”',
-        '“呼呼呼～竹叶转得真轻快！将军快跟上，我们一起飞去樱花树顶上吹晚风！”',
+        '“呼呼呼～竹叶转得真轻快！快跟上，我们一起飞去樱花树顶上吹晚风！”',
       ];
       showDialogue(activeChar.model.nameZh, copterLines[Math.floor(Math.random() * copterLines.length)], 4200);
     }
@@ -1332,7 +1334,7 @@ function toggleFlightGadget(mode) {
     if (!isDialoguePlaying) {
       const cloudLines = [
         '“踩在软乎乎的筋斗云上飘起来啦！脚底像踩进温热的棉花糖里一样舒服～”',
-        '“将军快看，我们的云朵尾巴还会掉金色小星星呢，一起去云海里散散步吧！”',
+        '“快看，我们的云朵尾巴还会掉金色小星星呢，一起去云海里散散步吧！”',
       ];
       showDialogue(activeChar.model.nameZh, cloudLines[Math.floor(Math.random() * cloudLines.length)], 4200);
     }
@@ -1410,7 +1412,7 @@ worldCats.setOnStarLanded((cat) => {
   playDailyScript({
     lines: [
       {
-        speaker: '猪猪将军',
+        speaker: '猪将军',
         text: `“陛下快看那只小猫「${cat.nameZh}」——星星会落在人的脸上，也会落在猫猫的脸上。”`,
       },
       {
@@ -1463,7 +1465,7 @@ function toggleTrainRide() {
       '“从高架轨道上看下面的小溪和风车好迷你呀，下次黄昏我们再来坐一圈吧！”',
       '“平安落地啦！牵好小手，继续去前面看看有没有散步的小猫吧～”',
     ];
-    showToast('🚂 已安全下车', '猪猪国王与猪猪将军牵着手走下了天空胶囊小火车。', 3200);
+    showToast('🚂 已安全下车', '猪猪国王与猪将军牵着手走下了天空胶囊小火车。', 3200);
     showDialogue('猪猪国王', exitLines[Math.floor(Math.random() * exitLines.length)], 4000);
   } else {
     const pod = skyTrain.boardTrain(activeChar.dir);
@@ -1472,21 +1474,21 @@ function toggleTrainRide() {
     if (btnTrain) btnTrain.classList.add('active');
     showToast(
       `🚂 已登上釜山海云台天空胶囊（${pod.nameZh}号）`,
-      '猪猪国王与猪猪将军并排坐在靠窗小桌旁环游星球！按 E / Space / B 可随时下车。',
+      '猪猪国王与猪将军并排坐在靠窗小桌旁环游星球！按 E / Space / B 可随时下车。',
       5400
     );
     const boardScripts = [
       [
         { speaker: '猪猪国王', text: `“哇，坐进${pod.nameZh}色的海云台天空胶囊小火车啦！靠窗看小溪和风车好治愈呀～”` },
-        { speaker: '猪猪将军', text: '“陛下坐稳了！我们就这样并排坐在一起，慢慢绕着猪猪国看一整圈风景吧！”' },
+        { speaker: '猪将军', text: '“陛下坐稳了！我们就这样并排坐在一起，慢慢绕着猪猪国看一整圈风景吧！”' },
       ],
       [
-        { speaker: '猪猪将军', text: `“${pod.nameZh}号车厢的视野真棒，整片 Kelvin Grove 山丘和云海都在窗外慢慢滑过去呢！”` },
+        { speaker: '猪将军', text: `“${pod.nameZh}号车厢的视野真棒，整片 Kelvin Grove 山丘和云海都在窗外慢慢滑过去呢！”` },
         { speaker: '猪猪国王', text: '“车厢轻轻摇晃着，像坐在漂浮在云端的移动小书房里一样安心～”' },
       ],
       [
         { speaker: '猪猪国王', text: '“咔嚓咔嚓……坐在靠窗双人座上，连时间都跟着铁轨慢下来了呢。”' },
-        { speaker: '猪猪将军', text: '“只要能这样陪陛下一起看窗外风景，绕着星球转多少圈我都乐意！”' },
+        { speaker: '猪将军', text: '“只要能这样陪陛下一起看窗外风景，绕着星球转多少圈我都乐意！”' },
       ],
     ];
     playDailyScript({ lines: boardScripts[Math.floor(Math.random() * boardScripts.length)] });
@@ -1605,8 +1607,8 @@ function newDestinations(){
       camDist=8;camPitch=.48;
     }},
     ...relatives.map((p,i)=>({name:['猪妈妈的小屋 · 猪将军的妈妈','小羊 · 猪大王的家人','龙虾妈妈 · 猪大王的妈妈'][i],
-      dir:p.dir,icon:['🏡','🐑','🦞'][i],desc:'在小屋门前的草坡，按 E 打招呼。',go:()=>{
-        setActionMode("manual",false);teleportToDir(p.landing,p.dir,null);camDist=5.6;camPitch=.315;camHeading.applyAxisAngle(activeChar.dir,.32);
+      dir:p.dir,icon:['🏡','🐑','🦞'][i],desc:'在屋前草地上散步，靠近后按 E 打招呼。',go:()=>{
+        setActionMode("manual",false);teleportToDir(p.landing,p.dir,null);camDist=5.55;camPitch=.105;camHeading.applyAxisAngle(activeChar.dir,.27);
       }})),
 
   ];
@@ -1901,8 +1903,8 @@ function teleportNearWonder(wonder) {
 
 function updateCharBadge() {
   const isQueen = activeChar === queenState;
-  setBtnContent(btnChar, isQueen ? '👑' : '⚔️', isQueen ? '国王' : '将军');
-  btnChar.title = isQueen ? '当前：猪猪国王（按 1/2 切角）' : '当前：猪猪将军（按 1/2 切角）';
+  setBtnContent(btnChar, isQueen ? '👑' : '⚔️', isQueen ? '国王' : '猪将军');
+  btnChar.title = isQueen ? '当前：猪猪国王（按 1/2 切角）' : '当前：猪将军（按 1/2 切角）';
 }
 
 function updateModeUI() {
@@ -2030,7 +2032,7 @@ function runRoamStopAction(action, stopName) {
     playDailyScript({
       lines: [
         { speaker: '猪猪国王', text: '“照计划来看看玻璃罩里的小玫瑰，今天的花瓣也开得软乎乎的呀～”' },
-        { speaker: '猪猪将军', text: '“我顺手把玻璃罩外的露水擦干净啦，咱们下一站回小屋喝杯热茶吧！”' },
+        { speaker: '猪将军', text: '“我顺手把玻璃罩外的露水擦干净啦，咱们下一站回小屋喝杯热茶吧！”' },
       ],
     });
   } else if (action === 'home') {
@@ -2039,7 +2041,7 @@ function runRoamStopAction(action, stopName) {
     playDailyScript({
       lines: [
         { speaker: '猪猪国王', text: '“溜达回猪猪之家门廊前啦，晒着微风喝杯热茶，歇一会儿再继续逛吧～”' },
-        { speaker: '猪猪将军', text: '“我顺便在门口巡逻了一圈，屋檐花环开得真好！喝完热麦茶咱们再去河畔转转！”' },
+        { speaker: '猪将军', text: '“我顺便在门口巡逻了一圈，屋檐花环开得真好！喝完热麦茶咱们再去河畔转转！”' },
       ],
     });
   } else if (action === 'trainRide') {
@@ -2178,11 +2180,11 @@ function selectCharacter(targetId, announce = true) {
         '“按 1 切换回来啦！让我翻开《猪猪国早餐选择之我见》看看下一处灵感在哪儿。”',
         '“推一推黑框眼镜，接下来由猪猪国王带路去发现温柔的小风景吧～”',
         '“星空斗篷迎风飘起来啦！走，去看看玫瑰花和小猫们在干嘛。”',
-        '“交给我领路吧将军，边散步边给《猪猪国早餐选择之我见》收集修订素材～”',
+        '“交给我领路吧，边散步边给《猪猪国早餐选择之我见》收集修订素材～”',
       ];
       const generalSwitchLines = [
         '“按 2 交给我来开路，陛下请跟在我身后！”',
-        '“护卫将军报到！背好巨剑，前方的山坡和微风都由我先去探路～”',
+        '“我来啦！背好巨剑，前方的山坡和微风都由我先去探路～”',
         '“陛下歇歇脚慢慢跟着走就好，想去雪山还是风车丘陵尽管吩咐！”',
         '“领命！有我在前面护航，一路上连小石子都不会绊到陛下！”',
       ];
@@ -2376,7 +2378,7 @@ function selectUmbrellaPattern(pattern, announce = true) {
   audio.playUmbrellaToggle(true);
   if (announce) {
     const names = {
-      auto: '🎀 专属搭配（国王粉猪猪伞 · 将军奶油猫猫伞）',
+      auto: '🎀 专属搭配（国王粉猪猪伞 · 猪将军奶油猫猫伞）',
       piggy: '🐷 软萌粉猪猪耳朵伞',
       cat: '🐱 奶油猫猫耳朵伞',
       ghibli: '🌿 吉卜力薄荷叶晴雨伞',
@@ -2392,36 +2394,36 @@ function playRainUmbrellaDialogue() {
     {
       lines: [
         { speaker: '猪猪国王', text: '“呀，下雨啦！快把可爱的小伞撑开，我们一起在雨里慢慢散步吧～”' },
-        { speaker: '猪猪将军', text: '“好嘞陛下！我的小伞也撑好啦，听着细雨打在伞面上沙沙响真治愈呀！”' },
+        { speaker: '猪将军', text: '“好嘞陛下！我的小伞也撑好啦，听着细雨打在伞面上沙沙响真治愈呀！”' },
       ],
     },
     {
       lines: [
-        { speaker: '猪猪将军', text: '“陛下，下小雨啦，快把您那把软萌的小伞撑起来，我们一起打伞走！”' },
+        { speaker: '猪将军', text: '“陛下，下小雨啦，快把您那把软萌的小伞撑起来，我们一起打伞走！”' },
         { speaker: '猪猪国王', text: '“嗯嗯，伞撑开啦！雨天的小溪、风车和绿草地看起来更像童话绘本了呢～”' },
       ],
     },
     {
       lines: [
         { speaker: '猪猪国王', text: '“雨滴轻轻敲在小伞上的声音像八音盒一样，空气里全是青草和泥土的清新味道。”' },
-        { speaker: '猪猪将军', text: '“就像龙猫在公交站等车那样浪漫呢！陛下别淋湿，往我伞这边再靠一点吧。”' },
+        { speaker: '猪将军', text: '“就像龙猫在公交站等车那样浪漫呢！陛下别淋湿，往我伞这边再靠一点吧。”' },
       ],
     },
     {
       lines: [
-        { speaker: '猪猪将军', text: '“细雨把玻璃罩和路灯都洗得亮晶晶的，感觉整颗星球都在温柔地深呼吸。”' },
+        { speaker: '猪将军', text: '“细雨把玻璃罩和路灯都洗得亮晶晶的，感觉整颗星球都在温柔地深呼吸。”' },
         { speaker: '猪猪国王', text: '“撑着小伞听雨声慢慢走，连下雨天都变成值得收藏的好日子啦～”' },
       ],
     },
     {
       lines: [
         { speaker: '猪猪国王', text: '“唔，幸好我的小伞撑得够快，黑框眼镜一片雨珠都没沾到！”' },
-        { speaker: '猪猪将军', text: '“哈哈，等会儿雨停了说不定还能遇见把草地染得绿油油的晴天呢！”' },
+        { speaker: '猪将军', text: '“哈哈，等会儿雨停了说不定还能遇见把草地染得绿油油的晴天呢！”' },
       ],
     },
     {
       lines: [
-        { speaker: '猪猪将军', text: '“下雨的时候走在木桥上，溪水声和雨声混在一起，听起来超级助眠呢。”' },
+        { speaker: '猪将军', text: '“下雨的时候走在木桥上，溪水声和雨声混在一起，听起来超级助眠呢。”' },
         { speaker: '猪猪国王', text: '“那我们就撑着伞慢慢散步，顺便看看有没有调皮的软风小龙卷路过吧～”' },
       ],
     },
@@ -2476,7 +2478,7 @@ function localActivity(){
 function triggerNearestWonder() {
   const here=localActivity();
   if(here===court){court.begin(activeChar.model);return;}
-  if(here){clearDialogueQueue();showToast(here.name,here.say(),3800);return;}
+  if(here){clearDialogueQueue();elToast.classList.remove('visible');greeting={who:here,line:here.say(),end:performance.now()+4200};return;}
   if(atDesk()){air.checkIn();return;}
   // If currently riding the Busan Sky Capsule Train, E disembarks cleanly!
   if (skyTrain.isRiding) {
@@ -2505,7 +2507,7 @@ function triggerNearestWonder() {
       lines: [
         { speaker: '奶娃', text: '“嘿嘿，摸摸我圆滚滚的小肚子～送给你们「奶娃的祝福」：吃饱睡好、烦恼全消、天天开心好运来！”' },
         { speaker: '猪猪国王', text: '“哇！浑身都泛起暖呼呼的金色星光啦，谢谢可爱的奶娃！”' },
-        { speaker: '猪猪将军', text: '“有奶娃的祝福加持，以后不管去哪儿散步都元气满满啦！”' },
+        { speaker: '猪将军', text: '“有奶娃的祝福加持，以后不管去哪儿散步都元气满满啦！”' },
       ],
     });
     return;
@@ -2536,7 +2538,7 @@ function triggerNearestWonder() {
     playDailyScript({
       lines: [
         { speaker: '猪猪国王', text: '“哇！河水地热一路蒸熟的竹盘蒸肉太香软了，我要把这道奇菜写进国史！”' },
-        { speaker: '猪猪将军', text: '“鼠鼠大厨的手艺真是猪猪国一绝，下次巡逻路过下游还要来蹭一盘！”' },
+        { speaker: '猪将军', text: '“鼠鼠大厨的手艺真是猪猪国一绝，下次巡逻路过下游还要来蹭一盘！”' },
       ],
     });
     return;
@@ -2702,6 +2704,7 @@ if (btnView) {
 if (btnHelp) btnHelp.addEventListener('click', toggleHelpDrawer);
 if (btnCloseHelp) btnCloseHelp.addEventListener('click', closeHelpDrawer);
 
+setupHud();
 document.querySelector('#map-launch').onclick=()=>isWorldMapOpen()?closeWorldMapModal():openWorldMapModal();
 elToolboxDrawer.addEventListener('click',e=>{
   const item=e.target.closest('[data-page]');
@@ -3030,7 +3033,7 @@ canvas.addEventListener(
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
 });
 
 updateCharBadge();
@@ -3046,6 +3049,7 @@ syncAudioSliders();
 
 // Helpful runtime inspection helpers for automated verification
 Object.assign(window.__piggyApp, {
+  relatives,
   getActiveChar: () => activeChar,
   getQueenState: () => queenState,
   getGeneralState: () => generalState,
@@ -3782,10 +3786,13 @@ function updateDayNightAndBiome(dt) {
   // Walking right up to the cat still offers its own interaction.
   if (!framedMemory && nearestMeadowCat && activeChar.dir.distanceTo(nearestMeadowCat.dir) < .05) nearbyMemory = null;
 
-  elInteract.classList.toggle("air-prompt",atDesk());
+  elInteract.classList.toggle('air-prompt',atDesk());
+  if(!localActivity())elInteract.classList.remove('greeting');
   const here=localActivity();
   if(here){
-    elInteractText.textContent=here===court?'蓝湾网球场 · 换上球衣开球':'打招呼 · '+here.name;
+    const speaking=greeting?.who===here && performance.now()<greeting.end;
+    elInteract.classList.toggle('greeting',speaking);
+    elInteractText.textContent=speaking?greeting.line:here===court?'蓝湾网球场 · 换上球衣开球':'打招呼 · '+here.name;
     elInteract.classList.add('visible');
   } else if(atDesk() && !isOverview && !isZenIdle) {
     elInteractText.textContent='售票员猪猪 · 飞往瓦努阿图';
@@ -3837,6 +3844,8 @@ function updateWalkableHouses() {
 
 const _projPos = new THREE.Vector3();
 function updateOverheadBubbles() {
+  const chatting=greeting && greeting.end>performance.now() && greeting.who===localActivity();
+  document.body.classList.toggle('family-chat',!!chatting);
   const w = window.innerWidth;
   const h = window.innerHeight;
   const entries = [
@@ -3914,6 +3923,7 @@ await revealStage(.97,"准备南太平洋航线…");
 const air = await pacific({scene,renderer,camera,styleManager,world,queenModel,generalModel,camOptics,
   leave:()=>{exitPointerLockSafe();clearAllKeys();clearDialogueQueue();audio.setRainWeather(0);},
   home:()=>{clearAllKeys();visitMemory('airport');},audio});
+window.__piggyApp.air=air;
 elStartBtn.addEventListener('click', startExperience);
 elStartBtn.addEventListener('touchend', (e) => {
   e.preventDefault();
@@ -3978,7 +3988,7 @@ function animate() {
   const dayLightEarly = getDayLightingState(dayCycleT);
   const airportDark = Math.max(dayLightEarly.nightFactor, THREE.MathUtils.smoothstep(0.18 - dayLightEarly.lightDir.dot(hub), 0, 0.55));
   if(court.frame(dt,elapsed)||travel(dt)){tickPerfBadge();return;}
-  for(const r of relatives)r.tick(elapsed,activeChar.dir.distanceTo(r.dir));
+  for(const r of relatives)r.tick(elapsed,dt,activeChar,companionChar);
   if(air.frame(dt,elapsed,playerWorldPos,airportDark)) { tickPerfBadge(); return; }
   updateActiveMovement(dt);
   updateCompanionAI(dt);
@@ -4097,6 +4107,21 @@ function animate() {
   updateDecals(dt);
   updateCamera(dt, elapsed);
   updateOverheadBubbles();
+  let target=null;
+  if(elInteract.classList.contains('visible')&&!skyTrain.isRiding){
+    const activity=localActivity(),p=new THREE.Vector3();
+    if(activity&&activity!==court)target=activity.dir.clone().multiplyScalar(getTerrainRadius(activity.dir)+2.05);
+    else if(!activity){
+      if(atDesk())target=air.point(-2.3,2.14,.28);
+      else if(nearTrainStation)target=skyTrain.ticketPiggyInfo?.getHeadWorldPos(p);
+      else if(nearNaiwa)target=world.naiwaInfo.getHeadWorldPos(p);
+      else if(!nearCookedMeatDock&&!nearbyMemory){
+        if(nearestMeadowCat)target=nearestMeadowCat.getHeadBubblePos(p);
+        else if(nearestWonder?.id==='mouseKitchen')target=world.mouseChefInfo.getHeadWorldPos(p);
+      }
+    }
+  }
+  anchorPrompt(elInteract,target,camera);
 
   if (minimap) {
     minimap.update(

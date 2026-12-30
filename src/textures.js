@@ -1,4 +1,4 @@
-import { installWash } from './lighting.js?v=77';
+import { installWash } from './lighting.js?v=78';
 import * as THREE from '../vendor/three.module.min.js';
 
 /**

@@ -1,18 +1,19 @@
-import {crossing} from './skyPassage.js?v=77';
-import {expedition} from './expedition.js?v=77';
-import {trail,onRoute} from './tannaRoute.js?v=77';
-import {cameraRoof} from './tanna.js?v=77';
+import {anchorPrompt} from './fieldHud.js?v=78';
+import {crossing} from './skyPassage.js?v=78';
+import {expedition} from './expedition.js?v=78';
+import {trail,onRoute} from './tannaRoute.js?v=78';
+import {cameraRoof} from './tanna.js?v=78';
 import * as T from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js?v=68';
-import { airport } from './terminal.js?v=77';
-import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=77';
+import { airport } from './terminal.js?v=78';
+import { RUNWAY_X, RUNWAY_Z_MIN, RUNWAY_Z_MAX, PARK_Z } from './airfield.js?v=78';
 import {
   terrain, walkTerrain, smoothWalkHeight, tanna, distanceToRim,
   sea, isWalkable, getTannaZone, TANNA_AIRPORT, ISLAND_RADIUS, RESORT_ANCHOR, JETTY_SPEC,
-} from './tanna.js?v=77';
-import { TRAVEL_MEMORIES } from './dialogues.js?v=77';
-import { wash } from './lighting.js?v=77';
-import { wrapAngle } from './npcGaze.js?v=77';
+} from './tanna.js?v=78';
+import { TRAVEL_MEMORIES } from './dialogues.js?v=78';
+import { wash } from './lighting.js?v=78';
+import { wrapAngle } from './npcGaze.js?v=78';
 
 const v = (...a) => new T.Vector3(...a);
 const { sin, cos, PI, hypot, max, min, abs } = Math;
@@ -21,7 +22,7 @@ const lerp = T.MathUtils.lerp;
 
 const RESORT_LINES = [
   { speaker: '猪猪国王', text: '“白草海滨的珊瑚礁好清澈呀，栈桥尽头还能吹到带着暖意的南太平洋晚风。”' },
-  { speaker: '猪猪将军', text: '“那边就是茅草屋顶的海滨小屋和泳池，回头看完火山，我们就回来躺着看日落吧。”' },
+  { speaker: '猪将军', text: '“那边就是茅草屋顶的海滨小屋和泳池，回头看完火山，我们就回来躺着看日落吧。”' },
   { speaker: '猪猪国王', text: '“左手是会喷火星的亚苏尔火山，右手是闪着蓝光的珊瑚海湾——塔那岛真像一页绘本。”' },
 ];
 
@@ -238,7 +239,7 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
       updateStepPills(0);
       $('#board').textContent = '正在领取机票…';
       $('#board').disabled = true;
-      $('#pass p').textContent = '猪猪国王伸手接过双人登机牌，回头朝猪猪将军扬了扬：「01A · 01B，靠窗！」';
+      $('#pass p').textContent = '猪猪国王伸手接过双人登机牌，回头朝猪将军扬了扬：「01A · 01B，靠窗！」';
       return;
     }
     if (passPhase === 'holding') {
@@ -292,6 +293,7 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
       followX = x - 1.2 * cos(yaw);
       followZ = z + 1.2 * sin(yaw);
     }
+    if(getTannaZone(x,z)==='jetty'){followX=x-1.45;followZ=z;}
     charY[0] = smoothWalkHeight(x, z);
     charY[1] = smoothWalkHeight(followX, followZ);
     charYaw[0] = yaw + PI;
@@ -341,7 +343,7 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
   };
   $('#plains').onclick = () => place(13,-23.5,1.25,.32);
   $('#beach').onclick = () => place(21.4,4.4,.42,.34);
-  $('#resort').onclick = () => place(-17.64,8.4,-1.56,.35);
+  $('#resort').onclick = () => place(-18.95,8.4,-1.29,.39);
   $('#back').onclick=airportStop;
   $('#returnAir').onclick=()=>{airportStop();checkIn();};
   $('#islandCam').onclick = () => camOptics?.togglePhotoMode();
@@ -532,7 +534,7 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
         updateStepPills(1);
         $('#board').textContent = '递票给售票员验票';
         $('#board').disabled = false;
-        $('#pass p').textContent = '猪猪国王　＆　猪猪将军　 /　座位 01A · 01B　—　请将登机牌交给售票员查验。';
+        $('#pass p').textContent = '猪猪国王　＆　猪将军　 /　座位 01A · 01B　—　请将登机牌交给售票员查验。';
       }
     } else if (passPhase === 'holding') {
       ticket.visible = true;
@@ -1084,7 +1086,7 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
     if(zone==='rim'&&!reached){ hiking=false; reached=true; $('#crater').textContent='亚苏尔火山'; hint('抵达亚苏尔火山  ·  按 E 看火山喷发'); }
     const targetLookX = x - sin(yaw) * (zone === 'rim' ? 2.8 : 1.45);
     const targetLookZ = z - cos(yaw) * (zone === 'rim' ? 2.8 : 1.45);
-    const targetLookY = charY[0] + 1.08;
+    const targetLookY = charY[0] + 1.08 + 1.2*(1-T.MathUtils.smoothstep(hypot(x+18.95,z-8.4),0,5));
 
     const hAlpha = 1 - Math.exp(-dt * 12.5);
     const vAlpha = 1 - Math.exp(-dt * 6.2); // Smooth vertical hysteresis eliminates horizon bounce on slopes!
@@ -1096,7 +1098,8 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
       camLookSmooth.y += (targetLookY - camLookSmooth.y) * vAlpha;
     }
 
-    const dist = cam.aspect < 1 ? 12.2 : 9.65;
+    const lodge = hypot(x+17.64,z-8.4);
+    const dist = (cam.aspect < 1 ? 12.2 : 9.65) + 3.5*(1-T.MathUtils.smoothstep(lodge,0,5));
     const desiredCam = v(
       x + sin(yaw) * cos(pitch) * dist,
       camLookSmooth.y + sin(pitch) * dist,
@@ -1174,6 +1177,9 @@ export async function pacific({ scene, renderer, camera, styleManager, world, qu
             ? 'E　听海风小憩'
             : onMountain()?(hiking?'E　停下休息':'E　结伴徒步'):reached?'E　前往火山口':'E　前往乘车点';
 
+    const counter=reached && (zone==='gate'||hypot(x-2.3,z-16)<4.6);
+    const boarding=!reached&&hypot(x-2.3,z-16)<4.6&&rover.root.visible;
+    anchorPrompt($('#islandAction'),counter?field.point(-2.3,2.14,.28):boarding?rover.root.localToWorld(v(0,3.65,0)):null,cam);
     renderer.render(isle.scene, cam);
   }
 

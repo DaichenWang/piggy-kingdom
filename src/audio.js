@@ -1,4 +1,4 @@
-import { Soundscape } from './soundscape.js?v=77';
+import { Soundscape } from './soundscape.js?v=78';
 /**
  * Cozy ASMR & Sleep-Aid Procedural Soundscape Engine for 猪猪国.
  * Combines:

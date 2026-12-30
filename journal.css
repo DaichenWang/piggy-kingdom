@@ -75,3 +75,42 @@ body.playing>:not(#game-canvas):not(#rally){display:none!important}
 #hud .menu-item.active .btn-lbl::after{content:' ·';color:#fcce7a}
 #hud .menu-item .btn-ico{width:1.5em;text-align:center}
 #hud #toolbox-drawer section[hidden]{display:none}
+html,body{background:#203743;overscroll-behavior:none}
+#game-canvas{width:100vw!important;height:100dvh!important}
+#hud #map-launch{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));display:block;width:clamp(122px,12vw,170px);height:auto;aspect-ratio:1;padding:0;pointer-events:auto;border:2px solid #fce3ad;border-radius:50%;box-shadow:0 0 0 4px #223548a6,0 5px 16px #162f4266;background:#2d4155}
+#hud #map-launch canvas{width:100%!important;height:100%!important}
+#hud #map-launch span{display:none}
+
+#hud .hud-top-right .top-dock{display:flex;gap:9px;padding:0;border:none;background:none;box-shadow:none;backdrop-filter:none;overflow:visible}
+#hud .top-dock .field-action{display:grid;place-items:center;align-content:center;gap:3px;cursor:pointer;width:51px;height:58px;border-radius:25px 25px 17px 17px;background:linear-gradient(#233849a6,#243248cf);border:1px solid #ffe7afad;box-shadow:inset 0 0 0 3px #ffeab30a,0 3px 9px #182c442e;color:#fff5d9;padding:0;transition:transform .15s,background .15s}
+#hud .field-action>*:not(svg):not(b){display:none!important}
+.field-action svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.field-action b{font:600 11px/1.1 system-ui}
+#hud .top-dock .field-action:is(:hover,:focus-visible,.active){transform:translateY(2px);color:#ffda8b;background:#274958}
+#hud .hud-bottom-center{position:static;transform:none}
+#hud #interact-prompt{position:fixed;bottom:7%;left:50%;right:auto;translate:-50% 0;width:max-content;max-width:88vw;transition:opacity .15s;pointer-events:none}
+#hud #interact-prompt.at-person,#pacific #islandAction.at-person{position:fixed;bottom:auto;right:auto;translate:-50% -100%;background:#203449ed;color:#fff3d2;border:1px solid #ffe0a0;border-radius:17px;padding:7px 13px;font:600 14px system-ui;box-shadow:0 3px 10px #19324b38;z-index:12}
+.at-person:after{content:'';position:absolute;top:100%;left:50%;margin-left:-6px;border:6px solid transparent;border-top-color:#ffe0a0}
+.out-of-frame,#hud .help-drawer:not(.visible),#hud #interact-prompt:not(.visible){display:none!important}
+#hud .help-drawer{bottom:24px;right:18px}
+#hud #toolbox-drawer,#hud .hud-top-right .side-panel{top:72px}
+@media(max-width:700px),(max-height:510px){
+ #hud #map-launch{left:12px;top:14px;width:clamp(88px,24vw,110px)}
+ #hud .hud-top-right{top:12px;right:9px}
+ #hud .hud-top-right .top-dock{gap:4px}
+ #hud .top-dock .field-action{width:clamp(32px,10.3vw,44px);height:48px}
+ .field-action svg{width:19px;height:19px}
+ .field-action b{font-size:10px}
+ #hud #toolbox-drawer,#hud .hud-top-right .side-panel{top:56px}
+}
+@media(max-width:355px){#hud .hud-top-right .top-dock{display:grid;grid-template-columns:repeat(4,38px)}}
+
+#hud #interact-prompt.greeting{max-width:min(245px,72vw);white-space:normal;line-height:1.65;background:#fff5dc;color:#493629;border-radius:15px}
+#hud .greeting .key-cap{display:none}
+@media(max-width:640px){#hud .hud-top-center{top:122px}}
+#pacific #islandNav:not(.expanded)>:is(#islandCam,#resort,#back){display:inline-block}
+@media(max-width:750px){#pacific #islandNav button{font-size:11px;padding:7px}}
+
+#cam-optics .cam-bar{display:none}
+.family-chat #wonder-toast,.family-chat #speech-layer{visibility:hidden!important;opacity:0!important}
+body.family-chat #hud #wonder-toast.visible,body.family-chat #speech-layer{display:none!important}
